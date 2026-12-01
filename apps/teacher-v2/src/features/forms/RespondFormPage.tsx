@@ -15,7 +15,7 @@ import uasCrest from '../../assets/uas-crest.png';
 import './respond-form.css';
 
 // This cover belongs to the UAS form; other institutions keep their own identity.
-const UAS_ANATOMOCLINICAL_FORM_ID = '4400337b-33bf-452f-a41b-d2b99ff22531';
+const UAS_ANATOMOCLINICAL_FORM_ID = '43f6fdc2-f52e-4cd7-ba86-fc068368302b';
 
 type Answers = Record<string, string>;
 interface StoredSession {
@@ -577,29 +577,31 @@ function RespondForm({ code }: { code: string }) {
   const instructions = attempt?.instructions || meta?.instructions;
   const scoreVisible = attempt?.status === 'submitted' && attempt.released && typeof attempt.score === 'number';
 
-  return <main className={`respond-form-shell${attempt?.status === 'in_progress' ? ' is-answering' : ''}${attempt?.status === 'submitted' ? ' is-delivered' : ''}`}>
+  return <main className={`respond-form-shell${!attempt ? ' is-entry' : ''}${attempt?.status === 'in_progress' ? ' is-answering' : ''}${attempt?.status === 'submitted' ? ' is-delivered' : ''}`}>
     <a className="respond-form-skip" href="#respond-form-content" onClick={event => { event.preventDefault(); document.getElementById('respond-form-content')?.focus(); }}>Ir al formulario</a>
-    <header className="respond-form-brand"><img src="/assets/tedvio_official_isotipo.svg" alt="TEDVIO" width="38" height="38" /><div><strong>TEDVIO</strong><span>Formularios</span></div><span className="respond-form-private"><span aria-hidden="true" className="respond-form-live-dot"/> Acceso de estudiantes</span></header>
+    <header className="respond-form-brand"><img src="/assets/tedvio_official_isotipo.svg" alt="TEDVIO" width="38" height="38" /><div><strong>TEDVIO</strong><span>Formularios</span></div><span className="respond-form-private">Acceso de estudiantes</span></header>
     <div className="respond-form-wrap" id="respond-form-content" tabIndex={-1}>
+      <div className="respond-form-layout">
       <section className="respond-form-intro">
         {showUasCover && (
           <div className="respond-form-institution">
             <img src={uasCrest} alt="Escudo de la UAS" width="250" height="321" />
-            <p>Universidad Autónoma de Sinaloa</p>
+            <p><span>Universidad Autónoma</span>{' '}<span>de Sinaloa</span></p>
           </div>
         )}
         <span className="respond-form-eyebrow">{attempt?.status === 'submitted' ? 'TU ENTREGA' : 'FORMULARIO ACADÉMICO'}</span>
         <h1>{title}</h1>
         {meta?.group_name ? <p className="respond-form-group">{meta.group_name}</p> : null}
         {instructions && attempt?.status !== 'in_progress' && attempt?.status !== 'submitted' ? <p className="respond-form-instructions">{instructions}</p> : null}
-        <div className="respond-form-facts">
-          {meta?.question_count ? <span>{meta.question_count} preguntas</span> : items.length ? <span>{items.length} preguntas</span> : null}
-          {meta?.time_limit_minutes ? <span>{meta.time_limit_minutes} minutos por intento</span> : null}
-          {meta?.max_attempts ? <span>{meta.max_attempts === 1 ? '1 intento permitido' : `Hasta ${meta.max_attempts} intentos`}</span> : null}
-        </div>
-        {!attempt && meta?.closes_at ? <p className="respond-form-deadline">Cierre: {readableDate(meta.closes_at)}</p> : null}
+        <dl className="respond-form-facts" aria-label="Datos del formulario">
+          {meta?.question_count || items.length ? <div><dt>Preguntas</dt><dd>{meta?.question_count || items.length}</dd></div> : null}
+          {meta?.max_attempts ? <div><dt>{meta.max_attempts === 1 ? 'Intento permitido' : 'Intentos permitidos'}</dt><dd>{meta.max_attempts}</dd></div> : null}
+          {meta?.time_limit_minutes ? <div><dt>Tiempo por intento</dt><dd>{meta.time_limit_minutes}<small> min</small></dd></div> : null}
+        </dl>
+        {!attempt && meta?.closes_at ? <p className="respond-form-deadline"><span>Cierre del formulario</span><strong>{readableDate(meta.closes_at)}</strong></p> : null}
       </section>
 
+      <div className="respond-form-body">
       {!online ? <p className="respond-form-alert warning" role="status">No hay conexión. Tus cambios no estarán confirmados hasta que puedas guardarlos.</p> : null}
       {storageWarning ? <p className="respond-form-alert warning" role="status">Este navegador no permite conservar tu acceso. Mantén esta pestaña abierta hasta confirmar tu entrega.</p> : null}
       {notice ? <p className="respond-form-alert success" role="status">{notice}</p> : null}
@@ -622,7 +624,7 @@ function RespondForm({ code }: { code: string }) {
       {attempt?.status === 'in_progress' ? <>
         <section className="respond-form-progress" aria-label="Estado del intento">
           <div className="respond-form-progress-heading"><div><strong>{attempt.display_name}</strong><span>{attempt.declared_group ? `Grupo ${attempt.declared_group} · ` : ''}Matrícula {attempt.enrollment} · Intento {attempt.attempt_no}</span></div>{remaining !== null ? <div className={`respond-form-timer${remaining < 120000 ? ' urgent' : ''}`} role="timer" aria-label={`Tiempo restante ${durationLabel(remaining)}`}><span>Tiempo restante</span><strong>{durationLabel(remaining)}</strong></div> : <span className="respond-form-open-label">En curso</span>}</div>
-          <div className="respond-form-progress-row"><span>{answeredCount} de {items.length} respondidas</span><span>{savedCount} guardadas</span></div><progress max={Math.max(1, items.length)} value={answeredCount} aria-label={`${answeredCount} de ${items.length} preguntas respondidas`} />
+          <div className="respond-form-progress-row"><span>{answeredCount} de {items.length} respondidas</span><span>{savedCount} {savedCount === 1 ? 'guardada' : 'guardadas'}</span></div><progress max={Math.max(1, items.length)} value={answeredCount} aria-label={`${answeredCount} de ${items.length} preguntas respondidas`} />
           <p className={`respond-form-save-state${saveError ? ' error' : ''}`} aria-live="polite" aria-atomic="true">{saving ? 'Guardando respuestas…' : saveError ? 'Hay respuestas sin guardar.' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'respuesta pendiente' : 'respuestas pendientes'} de guardar.` : savedCount > 0 ? `Respuestas guardadas${lastSaved ? ` · ${new Date(lastSaved).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Selecciona una opción. Cada respuesta se guarda automáticamente.'}</p>
         </section>
         {expired ? <section className="respond-form-alert warning" role="status"><h2>El tiempo terminó</h2><p>{checking ? 'Estamos consultando el cierre de tu intento.' : 'Consulta el estado para confirmar el cierre y las respuestas que quedaron registradas.'}</p>{pendingCount > 0 ? <p>{pendingCount} {pendingCount === 1 ? 'cambio no tiene' : 'cambios no tienen'} confirmación de guardado.</p> : null}<button type="button" className="respond-form-button secondary" onClick={() => void restoreSession()} disabled={checking || saving}>{checking ? 'Consultando…' : 'Consultar cierre'}</button></section> : null}
@@ -630,7 +632,7 @@ function RespondForm({ code }: { code: string }) {
         {submitError ? <div className="respond-form-alert error" role="alert"><p>{submitError}</p><button type="button" className="respond-form-button secondary" onClick={() => void restoreSession()} disabled={checking || saving || submitBusy}>{checking ? 'Consultando…' : 'Consultar estado de mi intento'}</button></div> : null}
         <div className="respond-form-questions">
           {items.slice(currentIndex, currentIndex + 1).map(item => <section ref={questionCard} tabIndex={-1} className="respond-form-card respond-form-question" key={item.id} aria-labelledby={`question-${item.id}`}>
-            <div className="respond-form-question-top"><span>Pregunta {currentIndex + 1} de {items.length}{item.section_title ? ` · ${item.section_title}` : ''}</span><span>{item.points} {item.points === 1 ? 'punto' : 'puntos'}</span></div>
+            <div className="respond-form-question-top"><span className="respond-form-question-label"><span className="respond-form-question-number" aria-hidden="true">{String(currentIndex + 1).padStart(2, '0')}</span><span>Pregunta {currentIndex + 1} de {items.length}{item.section_title ? <small>{item.section_title}</small> : null}</span></span><span className="respond-form-question-points">{item.points} {item.points === 1 ? 'punto' : 'puntos'}</span></div>
             <fieldset disabled={locked}><legend id={`question-${item.id}`}>{item.prompt}</legend><ItemMedia item={item} /><div className="respond-form-options">
               {item.options.map((option, optionIndex) => <label className={`respond-form-option${answers[item.id] === option ? ' selected' : ''}`} key={`${item.id}-${optionIndex}`}><input type="radio" name={`question-${item.id}`} value={option} checked={answers[item.id] === option} onChange={() => chooseAnswer(item.id, option)} /><span className="respond-form-option-letter" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span></label>)}
             </div></fieldset>
@@ -638,7 +640,7 @@ function RespondForm({ code }: { code: string }) {
           </section>)}
         </div>
         <nav className="respond-form-step-nav" aria-label="Navegación de preguntas">
-          <div className="respond-form-step-count" aria-live="polite">Pregunta {currentIndex + 1} de {items.length} · {answeredCount} respondidas</div>
+          <div className="respond-form-step-count" aria-live="polite">Pregunta {currentIndex + 1} de {items.length} · {answeredCount} {answeredCount === 1 ? 'respondida' : 'respondidas'}</div>
           <div className="respond-form-step-actions">
             <button type="button" className="respond-form-button secondary" disabled={!canNavigate || currentIndex === 0} onClick={() => setQuestionIndex(index => Math.max(0, index - 1))}>Anterior</button>
             {isLastQuestion ? <button type="button" className="respond-form-button primary" disabled={!canSubmit} onClick={() => setConfirmOpen(true)}>{submitBusy ? 'Enviando…' : 'Revisar y enviar'}</button> : <button type="button" className="respond-form-button primary" disabled={!canNavigate} onClick={() => setQuestionIndex(index => Math.min(items.length - 1, index + 1))}>Siguiente <span aria-hidden="true">→</span></button>}
@@ -659,7 +661,9 @@ function RespondForm({ code }: { code: string }) {
         <div className="respond-form-result-actions"><button type="button" className="respond-form-button secondary" disabled={checking} onClick={() => void restoreSession()}>{checking ? 'Consultando…' : 'Actualizar resultado'}</button><button type="button" className="respond-form-text-button" disabled={checking} onClick={forgetCompletedSession}>Cerrar mi acceso en este dispositivo</button></div>{submitError ? <p className="respond-form-alert error" role="alert">{submitError}</p> : null}
       </section> : null}
 
-      <footer className="respond-form-footer">TEDVIO · Tu aprendizaje, paso a paso.</footer>
+      </div>
+      </div>
+      <footer className="respond-form-footer"><span>TEDVIO</span><span>Tu aprendizaje, paso a paso.</span></footer>
     </div>
     <dialog ref={confirmDialog} className="respond-form-dialog" aria-labelledby="respond-form-confirm-title" onCancel={event => { if (submitBusy) event.preventDefault(); else setConfirmOpen(false); }} onClose={() => { if (!submitBusy) setConfirmOpen(false); }}>
       <span className="respond-form-eyebrow">CONFIRMAR ENTREGA</span><h2 id="respond-form-confirm-title">¿Enviar tu formulario?</h2><p>Se enviarán {answeredCount} de {items.length} respuestas. Después de entregar no podrás modificarlas.</p>{answeredCount < items.length ? <p className="respond-form-alert warning">{items.length - answeredCount} {items.length - answeredCount === 1 ? 'pregunta quedará' : 'preguntas quedarán'} sin responder y se calificará{items.length - answeredCount === 1 ? '' : 'n'} con cero puntos.</p> : null}<div className="respond-form-dialog-actions"><button type="button" className="respond-form-button secondary" disabled={submitBusy} onClick={() => setConfirmOpen(false)}>Seguir revisando</button><button type="button" className="respond-form-button primary" disabled={submitBusy || saving || checking || pendingCount > 0 || expired} onClick={() => void confirmSubmit()}>{submitBusy ? 'Confirmando entrega…' : 'Sí, enviar formulario'}</button></div>
