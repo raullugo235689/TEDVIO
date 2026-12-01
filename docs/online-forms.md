@@ -47,7 +47,7 @@ Si se permiten varios intentos, se exportan todos; no se decide automáticamente
 
 Migración aditiva: `supabase/migrations/20261124213410_online_forms_question_bank_attempts.sql`. Crea tablas y RPC propias; no migra ni modifica las tareas históricas. Antes de aplicar en un entorno, comprobar los contratos existentes `v2_question_bank`, `v2_groups` y `v2_group_students`. Aplicar la migración, refrescar la caché de PostgREST y construir/desplegar el frontend mediante el flujo protegido del repositorio. No basta con cambiar los archivos estáticos.
 
-Los grupos declarados requieren `20261126164641_online_forms_declared_groups.sql`. La gestión de configuraciones e intentos requiere después `20261201195954_online_forms_management.sql`, que añade las RPC de propietario `v2_online_form_update_settings`, `v2_online_form_delete_attempt` y `v2_online_form_delete`. Esta migración no modifica registros existentes. Sus pruebas se ejecutan sobre datos sintéticos aislados.
+Los grupos declarados requieren `20261126164641_online_forms_declared_groups.sql`. La gestión de configuraciones e intentos requiere después `20261201202038_online_forms_management.sql`, que añade las RPC de propietario `v2_online_form_update_settings`, `v2_online_form_delete_attempt` y `v2_online_form_delete`. Esta migración no modifica registros existentes. Sus pruebas se ejecutan sobre datos sintéticos aislados.
 
 Se conserva el flujo de revisión descrito en `GITHUB-PRODUCTION-PROTECTION.md`. Para revertir el frontend, volver al artefacto anterior; conservar las tablas nuevas y sus datos, sin borrar intentos.
 

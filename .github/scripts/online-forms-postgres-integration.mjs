@@ -41,7 +41,7 @@ before(async () => {
   for (const file of [
     '20261124213410_online_forms_question_bank_attempts.sql',
     '20261126164641_online_forms_declared_groups.sql',
-    '20261201195954_online_forms_management.sql',
+    '20261201202038_online_forms_management.sql',
   ]) {
     await admin.query(readFileSync(new URL(`supabase/migrations/${file}`, root), 'utf8'));
   }

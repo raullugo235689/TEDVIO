@@ -169,7 +169,7 @@ test('docente edita configuración publicada y conserva preguntas, enlace e inte
     await page.getByRole('button', { name: 'Editar configuración', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Título', { exact: true }).fill('Unidad 1 · Anatomoclínica');
-    await dialog.getByLabel('Instrucciones', { exact: true }).fill('Usa el manual de la unidad.');
+    await dialog.getByRole('textbox', { name: 'Instrucciones', exact: true }).fill('Usa el manual de la unidad.');
     await dialog.getByLabel(/^Cierre/).fill('2099-12-02T14:00');
     await dialog.getByLabel('Duración por intento (minutos)').fill('45');
     await dialog.getByLabel('Intentos máximos por matrícula').selectOption('2');
