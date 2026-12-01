@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import {
   fetchOnlineFormMeta,
   fetchOnlineFormState,
+  onlineFormAttemptUnavailable,
   onlineFormError,
   saveOnlineFormAnswer,
   startOnlineForm,
@@ -147,6 +148,7 @@ function RespondForm({ code }: { code: string }) {
   const [recovering, setRecovering] = useState(false);
   const [starting, setStarting] = useState(false);
   const [accessError, setAccessError] = useState('');
+  const [attemptUnavailable, setAttemptUnavailable] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -172,6 +174,7 @@ function RespondForm({ code }: { code: string }) {
   const submitBusyRef = useRef(false);
   const checkingRef = useRef(false);
   const uncertainRef = useRef(false);
+  const unavailableRef = useRef(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expiredChecked = useRef(false);
   const clock = useRef({ server: Date.now(), received: performance.now() });
@@ -216,6 +219,55 @@ function RespondForm({ code }: { code: string }) {
     void loadMeta();
   };
 
+  function markUnavailableAttempt(error: unknown): boolean {
+    // Only a definitive RPC denial for a missing attempt permits replacing its
+    // saved access. Network errors and other permission failures keep the token.
+    if (!sessionRef.current || !onlineFormAttemptUnavailable(error)) return false;
+    unavailableRef.current = true;
+    setAttemptUnavailable(true);
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    attemptRef.current = null;
+    setAttempt(null);
+    setConfirmOpen(false);
+    setSaveError('');
+    setSubmitError('');
+    setAccessError('El servidor confirmó que el intento guardado ya no está disponible.');
+    return true;
+  }
+
+  function prepareNewAttempt() {
+    if (!unavailableRef.current || checkingRef.current || startBusyRef.current || saveBusyRef.current || submitBusyRef.current) return;
+    const session = sessionRef.current;
+    removeSession(code);
+    sessionRef.current = null;
+    attemptRef.current = null;
+    answersRef.current = {};
+    pendingRef.current = {};
+    savedRef.current = {};
+    uncertainRef.current = false;
+    unavailableRef.current = false;
+    expiredChecked.current = false;
+    setAttemptUnavailable(false);
+    setHasSession(false);
+    setAttempt(null);
+    setQuestionIndex(0);
+    setAnswers({});
+    setPending({});
+    setName(session?.name || name);
+    setEnrollment(session?.enrollment || enrollment);
+    setDeclaredGroup(session?.group || declaredGroup);
+    setLastSaved('');
+    setAccessError('');
+    setSubmitError('');
+    setSaveError('');
+    setUncertainSubmission(false);
+    setLostChanges(0);
+    setStorageWarning(false);
+    setMeta(null);
+    setNotice('Comprueba tus datos para empezar otro intento. Se respetarán el límite de intentos y el cierre del formulario.');
+    void loadMeta();
+  }
+
   function applyState(value: OnlineFormState) {
     if (!mounted.current) return;
     if (!value || (value.status !== 'in_progress' && value.status !== 'submitted') || !Array.isArray(value.items)) throw new Error('No se recibió un estado válido del intento. Vuelve a consultarlo.');
@@ -235,6 +287,8 @@ function RespondForm({ code }: { code: string }) {
       setQuestionIndex(firstUnanswered < 0 ? Math.max(0, value.items.length - 1) : firstUnanswered);
     }
     savedRef.current = confirmed;
+    unavailableRef.current = false;
+    setAttemptUnavailable(false);
     attemptRef.current = value;
     setAttempt(value);
     setAccessError('');
@@ -279,7 +333,7 @@ function RespondForm({ code }: { code: string }) {
 
   async function restoreSession() {
     const session = sessionRef.current;
-    if (!session || checkingRef.current || startBusyRef.current || submitBusyRef.current || saveBusyRef.current) return;
+    if (!session || unavailableRef.current || checkingRef.current || startBusyRef.current || submitBusyRef.current || saveBusyRef.current) return;
     checkingRef.current = true;
     setRecovering(!attemptRef.current);
     setChecking(true);
@@ -295,6 +349,7 @@ function RespondForm({ code }: { code: string }) {
       }
     } catch (error) {
       if (!mounted.current) return;
+      if (markUnavailableAttempt(error)) return;
       clearRejectedStart(session, error);
       const message = onlineFormError(error);
       if (attemptRef.current) setSubmitError(`No pudimos confirmar el estado del intento. ${message}`);
@@ -332,7 +387,7 @@ function RespondForm({ code }: { code: string }) {
         setLastSaved(receipt.server_now || new Date(serverTime()).toISOString());
       }
     } catch (error) {
-      if (mounted.current) setSaveError(onlineFormError(error));
+      if (mounted.current && !markUnavailableAttempt(error)) setSaveError(onlineFormError(error));
     } finally {
       saveBusyRef.current = false;
       if (mounted.current) setSaving(false);
@@ -374,7 +429,7 @@ function RespondForm({ code }: { code: string }) {
       session = sessionRef.current;
       const value = retry ? await resumeStoredSession(code, session) : await startOnlineForm(code, session.name, session.enrollment, session.token, session.group);
       if (mounted.current) applyState(value);
-    } catch (error) { if (mounted.current) { if (session) clearRejectedStart(session, error); setAccessError(onlineFormError(error)); } }
+    } catch (error) { if (mounted.current && !markUnavailableAttempt(error)) { if (session) clearRejectedStart(session, error); setAccessError(onlineFormError(error)); } }
     finally { startBusyRef.current = false; if (mounted.current) setStarting(false); }
   }
 
@@ -392,6 +447,7 @@ function RespondForm({ code }: { code: string }) {
       if (value.status !== 'submitted') throw new Error('El servidor todavía no confirmó la entrega. Consulta el estado antes de salir.');
     } catch (error) {
       if (mounted.current) {
+        if (markUnavailableAttempt(error)) return;
         uncertainRef.current = true;
         setUncertainSubmission(true);
         setSubmitError(`No pudimos confirmar la entrega. ${onlineFormError(error)}`);
@@ -446,7 +502,7 @@ function RespondForm({ code }: { code: string }) {
         if (!current) return;
         applyState(value);
         if (value.status === 'in_progress' && Object.keys(pendingRef.current).length && !hasExpired()) autosaveTimer.current = setTimeout(() => { void retrySaveRef.current(); }, 200);
-      }).catch(error => { if (current) { clearRejectedStart(stored, error); setAccessError(onlineFormError(error)); } }).finally(() => { if (current) setRecovering(false); });
+      }).catch(error => { if (current && !markUnavailableAttempt(error)) { clearRejectedStart(stored, error); setAccessError(onlineFormError(error)); } }).finally(() => { if (current) setRecovering(false); });
     }
     return () => { current = false; mounted.current = false; if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
   }, [code]);
@@ -551,7 +607,7 @@ function RespondForm({ code }: { code: string }) {
       {!attempt ? <section className="respond-form-card respond-form-entry" aria-busy={metaLoading || recovering || starting}>
         {metaLoading || recovering ? <div className="respond-form-loading" role="status"><span className="respond-form-spinner" aria-hidden="true" /><p>{recovering ? 'Recuperando tu intento…' : 'Abriendo el formulario…'}</p></div> : null}
         {metaError ? <div className="respond-form-alert error" role="alert"><p>{metaError}</p><button type="button" className="respond-form-button secondary" onClick={() => void loadMeta()} disabled={metaLoading}>Volver a consultar</button></div> : null}
-        {accessError ? <div className="respond-form-alert error" role="alert"><p>{accessError}</p>{hasSession ? <><p>Conservamos el acceso a este intento en este navegador. Vuelve a consultarlo antes de salir.</p>{sessionRef.current?.pendingStart ? <p>Datos enviados: {sessionRef.current.name} · Matrícula {sessionRef.current.enrollment}. Primero confirmaremos si el intento ya comenzó.</p> : null}<button type="button" className="respond-form-button secondary" disabled={recovering || starting} onClick={() => void restoreSession()}>Reintentar mi intento</button></> : null}</div> : null}
+        {accessError ? <div className="respond-form-alert error" role="alert"><p>{accessError}</p>{hasSession ? attemptUnavailable ? <><p>Puedes retirar este acceso guardado y conservar tu nombre, matrícula y grupo para iniciar otro intento, si tu docente lo permite.</p><button type="button" className="respond-form-button secondary" disabled={recovering || starting || saving || checking || submitBusy} onClick={prepareNewAttempt}>Preparar un nuevo intento</button></> : <><p>Conservamos el acceso a este intento en este navegador. Vuelve a consultarlo antes de salir.</p>{sessionRef.current?.pendingStart ? <p>Datos enviados: {sessionRef.current.name} · Matrícula {sessionRef.current.enrollment}. Primero confirmaremos si el intento ya comenzó.</p> : null}<button type="button" className="respond-form-button secondary" disabled={recovering || starting} onClick={() => void restoreSession()}>Reintentar mi intento</button></> : null}</div> : null}
         {!metaLoading && !recovering && meta && !meta.available && !hasSession ? <div className="respond-form-unavailable"><h2>El formulario no está disponible</h2><p>{meta.message || (meta.status === 'closed' ? 'Tu docente cerró la recepción de respuestas.' : 'Consulta con tu docente cuándo puedes iniciar.')}</p>{meta.opens_at ? <p>Apertura: {readableDate(meta.opens_at)}</p> : null}<button type="button" className="respond-form-button secondary" onClick={() => void loadMeta()}>Consultar disponibilidad</button></div> : null}
         {canStart ? <><div className="respond-form-entry-heading"><span className="respond-form-eyebrow">01 · IDENTIFICACIÓN</span><h2>Comienza tu evaluación</h2><p className="respond-form-muted">Escribe tu nombre completo y matrícula. Comprueba tus datos antes de comenzar.</p></div><form onSubmit={event => { void begin(event); }} className="respond-form-identity">
           <label htmlFor="respond-form-name">Nombre completo<input id="respond-form-name" name="name" autoComplete="name" required maxLength={160} value={name} disabled={starting} onChange={event => setName(event.target.value)} placeholder="Tu nombre y apellidos" /></label>

@@ -136,7 +136,9 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: isolated-review-only
           PGDATABASE: postgres
-        run: node --test .github/scripts/attendance-postgres-integration.mjs
+        run: |
+          node --test .github/scripts/attendance-postgres-integration.mjs
+          node --test .github/scripts/online-forms-postgres-integration.mjs
   verified-release:
     needs: [static-cutover,browser-cutover,database-integration]
     runs-on: ubuntu-latest

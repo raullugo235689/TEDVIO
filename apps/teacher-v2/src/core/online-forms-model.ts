@@ -46,6 +46,15 @@ export interface OnlineFormDraft {
   maxAttempts: number; timeLimitMinutes: number | null; opensAt: string; closesAt: string;
   feedbackMode: OnlineFormFeedback;
 }
+export interface OnlineFormSettings {
+  title: string; instructions: string; groupChoicesText: string;
+  opensAt: string; closesAt: string; timeLimitMinutes: number | null; maxAttempts: number;
+  shuffleQuestions: boolean; shuffleOptions: boolean; feedbackMode: OnlineFormFeedback;
+}
+export interface OnlineFormAttemptDeletion {
+  deleted: true; form_id: string; attempt_id: string; revision: number; remaining_attempts: number;
+}
+export interface OnlineFormDeletion { deleted: true; form_id: string }
 export interface OnlineFormMeta {
   id: string; code: string; title: string; instructions: string; status: OnlineFormStatus;
   question_count: number; max_attempts: number; time_limit_minutes: number | null;
@@ -96,6 +105,36 @@ function localDateTime(value: string | null): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+export function onlineFormSettingsFromForm(form: OnlineForm): OnlineFormSettings {
+  return { title: form.title, instructions: form.instructions || '', groupChoicesText: (form.group_choices || []).join(', '),
+    opensAt: localDateTime(form.opens_at), closesAt: localDateTime(form.closes_at),
+    timeLimitMinutes: form.time_limit_minutes, maxAttempts: form.max_attempts,
+    shuffleQuestions: form.shuffle_questions, shuffleOptions: form.shuffle_options, feedbackMode: form.feedback_mode };
+}
+export function onlineFormSettingsPayload(settings: OnlineFormSettings) {
+  const title = settings.title.trim();
+  if (!title) throw new Error('Escribe el título del formulario.');
+  if (title.length > 200) throw new Error('El título admite hasta 200 caracteres.');
+  if (!Number.isInteger(settings.maxAttempts) || settings.maxAttempts < 1 || settings.maxAttempts > 5) throw new Error('Elige entre 1 y 5 intentos.');
+  if (settings.timeLimitMinutes != null && (!Number.isInteger(settings.timeLimitMinutes) || settings.timeLimitMinutes < 1 || settings.timeLimitMinutes > 300)) throw new Error('El tiempo debe estar entre 1 y 300 minutos.');
+  if (!['score_only', 'after_submit', 'after_close'].includes(settings.feedbackMode)) throw new Error('Elige una opción de retroalimentación válida.');
+  const date = (value: string) => {
+    if (!value) return null;
+    const parsed = new Date(value);
+    if (!Number.isFinite(parsed.getTime())) throw new Error('Revisa las fechas de apertura y cierre.');
+    return parsed.toISOString();
+  };
+  const opensAt = date(settings.opensAt), closesAt = date(settings.closesAt);
+  if (opensAt && closesAt && closesAt <= opensAt) throw new Error('El cierre debe ser posterior a la apertura.');
+  return { title, instructions: settings.instructions.trim(), group_choices: parseOnlineFormGroupChoices(settings.groupChoicesText),
+    opens_at: opensAt, closes_at: closesAt, time_limit_minutes: settings.timeLimitMinutes, max_attempts: settings.maxAttempts,
+    shuffle_questions: settings.shuffleQuestions, shuffle_options: settings.shuffleOptions, feedback_mode: settings.feedbackMode };
+}
+export function onlineFormAttemptUnavailable(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error) || error.code !== '42501') return false;
+  if ('status' in error && typeof error.status === 'number' && (error.status < 400 || error.status >= 500 || error.status === 408 || error.status === 429)) return false;
+  return 'message' in error && typeof error.message === 'string' && /^El intento no está disponible\.(?: |$)/.test(error.message);
 }
 export function onlineFormDraftFromDetail(detail: OnlineFormDetail): OnlineFormDraft {
   const form = detail.form;

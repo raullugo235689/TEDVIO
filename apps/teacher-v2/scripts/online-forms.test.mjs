@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyOnlineFormDraft, onlineFormDraftPayload, normalizeOnlineFormState, compatibleOnlineFormQuestion } from '../src/core/online-forms-model.ts';
+import { emptyOnlineFormDraft, onlineFormDraftPayload, normalizeOnlineFormState, compatibleOnlineFormQuestion, onlineFormSettingsFromForm, onlineFormSettingsPayload, onlineFormAttemptUnavailable } from '../src/core/online-forms-model.ts';
 import { onlineFormExportSheets, buildOnlineFormWorkbook } from '../src/core/online-forms-export.ts';
 
 const question = (id, topic = 'Tema A') => ({ id, topic, archived: false, prompt: `Pregunta ${id}`, question_type: 'multiple_choice', options: ['Primera', 'Segunda'], correct_answer: 'Segunda' });
@@ -64,4 +64,43 @@ test('el archivo es XLSX real; matrícula conserva ceros y texto no se interpret
 
 test('los nuevos formularios no revelan claves por defecto', () => {
   assert.equal(emptyOnlineFormDraft().feedbackMode, 'score_only');
+});
+
+test('la configuración publicada produce solo campos editables sin reemplazar el banco ni el estado', () => {
+  const form = { title: 'Unidad 1', instructions: 'Manual', status: 'published', group_choices: ['3-01'],
+    opens_at: null, closes_at: null, time_limit_minutes: null, max_attempts: 1,
+    shuffle_questions: true, shuffle_options: true, feedback_mode: 'score_only', sections: [{ id: 'conservar' }] };
+  const settings = { ...onlineFormSettingsFromForm(form), title: ' Unidad 1 · Anatomoclínica ', groupChoicesText: '3-01, 3-09',
+    opensAt: '2026-12-01T12:00:00Z', closesAt: '2026-12-02T20:00:00Z', timeLimitMinutes: 45, maxAttempts: 2, shuffleOptions: false };
+  assert.deepEqual(onlineFormSettingsPayload(settings), {
+    title: 'Unidad 1 · Anatomoclínica', instructions: 'Manual', group_choices: ['3-01', '3-09'],
+    opens_at: '2026-12-01T12:00:00.000Z', closes_at: '2026-12-02T20:00:00.000Z',
+    time_limit_minutes: 45, max_attempts: 2, shuffle_questions: true, shuffle_options: false, feedback_mode: 'score_only',
+  });
+  assert.equal('sections' in onlineFormSettingsPayload(settings), false);
+  assert.equal('status' in onlineFormSettingsPayload(settings), false);
+  assert.deepEqual(form.sections, [{ id: 'conservar' }]);
+  assert.equal(onlineFormSettingsPayload({ ...settings, opensAt: '', closesAt: '', timeLimitMinutes: null }).closes_at, null);
+});
+
+test('el editor de configuración valida plazos, límites, título, grupos y retroalimentación antes de enviar', () => {
+  const base = { title: 'Prueba', instructions: '', groupChoicesText: '', opensAt: '', closesAt: '', timeLimitMinutes: null, maxAttempts: 1, shuffleQuestions: true, shuffleOptions: true, feedbackMode: 'score_only' };
+  for (const [patch, message] of [
+    [{ title: ' ' }, /título/], [{ title: 'x'.repeat(201) }, /200/],
+    [{ maxAttempts: 0 }, /1 y 5/], [{ maxAttempts: 1.5 }, /1 y 5/],
+    [{ timeLimitMinutes: 301 }, /300/], [{ timeLimitMinutes: 0 }, /300/],
+    [{ closesAt: 'fecha inválida' }, /fechas/],
+    [{ opensAt: '2026-12-02T15:00:00Z', closesAt: '2026-12-02T14:00:00Z' }, /posterior/],
+    [{ groupChoicesText: 'A, a' }, /repetirse/], [{ feedbackMode: 'unknown' }, /retroalimentación/],
+  ]) assert.throws(() => onlineFormSettingsPayload({ ...base, ...patch }), message);
+});
+
+test('solo una denegación definitiva de intento ausente permite sustituir el acceso guardado', () => {
+  const missing = { code: '42501', message: 'El intento no está disponible. Usa su enlace de reanudación en este dispositivo.', status: 403 };
+  assert.equal(onlineFormAttemptUnavailable(missing), true);
+  assert.equal(onlineFormAttemptUnavailable({ ...missing, status: 400 }), true);
+  for (const error of [new Error('Failed to fetch'), new Error(missing.message), { ...missing, code: 'PGRST000' },
+    { ...missing, message: 'El token no corresponde a este intento.' }, ...[0, 408, 429, 500, 503].map(status => ({ ...missing, status }))]) {
+    assert.equal(onlineFormAttemptUnavailable(error), false);
+  }
 });
