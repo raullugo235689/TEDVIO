@@ -265,8 +265,10 @@ function OnlineFormEditor({ workspace, initialDraft, initialUpdatedAt, onCancel 
 
   return (
     <div className="view-stack online-forms-page">
-      <PageHeader eyebrow="EVALUAR · FORMULARIOS" title={draft.id ? 'Editar borrador' : 'Nuevo formulario'} detail="Selecciona las preguntas, define cómo se asignan y guarda el borrador para revisar antes de publicar."
-        actions={<button className="button secondary" type="button" disabled={busy} onClick={cancel}>Cancelar</button>} />
+      <section className="of-hero of-editor-hero">
+        <PageHeader eyebrow="EVALUAR · FORMULARIOS" title={draft.id ? 'Editar borrador' : 'Nuevo formulario'} detail="Selecciona las preguntas, define cómo se asignan y guarda el borrador para revisar antes de publicar."
+          actions={<button className="button secondary" type="button" disabled={busy} onClick={cancel}>Cancelar</button>} />
+      </section>
       <form onSubmit={event => { event.preventDefault(); if (!busy && !validationError) saveMutation.mutate(); }} className="of-editor-layout">
         <div className="of-editor-main">
           <SectionCard>
@@ -334,6 +336,7 @@ function OnlineFormEditor({ workspace, initialDraft, initialUpdatedAt, onCancel 
           </SectionCard>
         </div>
         <SectionCard className="of-editor-summary">
+          <span className="of-step-label">TU FORMULARIO</span>
           <h2>Resumen del borrador</h2>
           <dl className="of-stat-list">
             <div><dt>Candidatas</dt><dd>{draft.questionIds.length}</dd></div>
@@ -374,10 +377,16 @@ function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
 
   return (
     <div className="view-stack online-forms-page">
-      <PageHeader eyebrow="EVALUAR · FORMULARIOS" title="Formularios en línea" detail="Crea exámenes desde tu banco, asigna preguntas al azar y consulta los resultados de cada alumno."
-        actions={<Link className="button primary" to={createLink}>＋ Nuevo formulario</Link>} />
-      <p className="of-summary-line"><strong>{workspace.forms.length}</strong> formularios · <strong>{workspace.forms.filter(form => form.status === 'published').length}</strong> publicados · <strong>{submitted}</strong> intentos enviados</p>
-      <SectionCard>
+      <section className="of-hero">
+        <PageHeader eyebrow="EVALUAR · FORMULARIOS" title="Formularios en línea" detail="Crea exámenes desde tu banco, asigna preguntas al azar y consulta los resultados de cada alumno."
+          actions={<Link className="button primary" to={createLink}><span aria-hidden="true">+</span> Nuevo formulario</Link>} />
+        <dl className="of-metrics" aria-label="Resumen de formularios">
+          <div><dt>Formularios</dt><dd>{workspace.forms.length}</dd></div>
+          <div><dt>Publicados</dt><dd>{workspace.forms.filter(form => form.status === 'published').length}</dd></div>
+          <div><dt>Intentos enviados</dt><dd>{submitted}</dd></div>
+        </dl>
+      </section>
+      <SectionCard className="of-filter-panel">
         <div className="of-toolbar">
           <label>Buscar formulario<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Título o grupo" /></label>
           <label>Estado<select value={status} onChange={event => setStatus(event.target.value)}><option value="">Todos los estados</option><option value="draft">Borrador</option><option value="published">Publicado</option><option value="closed">Cerrado</option></select></label>
@@ -388,11 +397,12 @@ function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
         <div className="of-list">
           {filtered.map(form => (
             <article className="of-card" key={form.id}>
-              <div>
+              <div className="of-card-document" aria-hidden="true"><Icon name="exam" /></div>
+              <div className="of-card-content">
                 <div className="of-pills"><StatusPill tone={statusTones[form.status]}>{statusLabels[form.status]}</StatusPill><span className="of-hint">{groupLabel(workspace.groups.find(group => group.id === form.group_id))}</span></div>
                 <h2><Link to={`/forms/${form.id}`}>{form.title}</Link></h2>
                 <p>{form.question_count} preguntas por alumno · {form.pool_count} candidatas</p>
-                <div className="of-card-meta"><span>{form.submitted_count || 0} intentos enviados</span><span>{form.time_limit_minutes ? `${form.time_limit_minutes} min por intento` : 'Sin límite de tiempo'}</span><span>{form.closes_at ? `Cierre: ${dateTime(form.closes_at)}` : 'Cierre manual'}</span></div>
+                <div className="of-card-meta"><span><Icon name="grades" />{form.submitted_count || 0} intentos enviados</span><span><Icon name="clock" />{form.time_limit_minutes ? `${form.time_limit_minutes} min por intento` : 'Sin límite de tiempo'}</span><span><Icon name="calendar" />{form.closes_at ? `Cierre: ${dateTime(form.closes_at)}` : 'Cierre manual'}</span></div>
               </div>
               <div className="of-card-actions"><Link className="button secondary" to={`/forms/${form.id}`}>{form.status === 'draft' ? 'Revisar borrador' : 'Ver formulario y resultados'}<Icon name="arrow" /></Link></div>
             </article>
@@ -485,8 +495,11 @@ function OnlineFormSettingsDialog({ form, onDismiss, onSaved }: {
       error={mutation.isError ? onlineFormError(mutation.error) : undefined} onDismiss={onDismiss}
       onConfirm={() => { if (!validationError && !mutation.isPending) mutation.mutate(); }} focusStart>
       <fieldset className="of-settings-fields" disabled={mutation.isPending}>
+        <legend className="of-sr-only">Configuración del formulario</legend>
+        <h3 className="of-settings-heading"><span>01</span>Contenido del formulario</h3>
         <label className="of-field">Título<input required maxLength={200} value={settings.title} onChange={event => patch({ title: event.currentTarget.value })} /></label>
         <label className="of-field">Instrucciones<textarea rows={3} maxLength={10000} value={settings.instructions} onChange={event => patch({ instructions: event.currentTarget.value })} /></label>
+        <h3 className="of-settings-heading"><span>02</span>Fechas y acceso</h3>
         <div className="of-grid-two">
           <label className="of-field">Apertura<input type="datetime-local" value={settings.opensAt} onChange={event => patch({ opensAt: event.currentTarget.value })} /><small>Sin fecha: disponible cuando esté publicado.</small></label>
           <label className="of-field">Cierre<input type="datetime-local" value={settings.closesAt} onChange={event => patch({ closesAt: event.currentTarget.value })} /><small>Sin fecha: cierre manual.</small></label>
@@ -497,6 +510,7 @@ function OnlineFormSettingsDialog({ form, onDismiss, onSaved }: {
           <label className="of-field">Intentos máximos por matrícula<select value={settings.maxAttempts} onChange={event => patch({ maxAttempts: Number(event.currentTarget.value) })}>{[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count}</option>)}</select><small>Los intentos ya registrados siguen contando.</small></label>
         </div>
         {!form.group_id ? <label className="of-field">Grupos disponibles para el alumno<input value={settings.groupChoicesText} onChange={event => patch({ groupChoicesText: event.currentTarget.value })} placeholder="3-01, 3-02, 3-03" /><small>Separa los grupos por comas. La lista se aplica a nuevos intentos; los grupos ya registrados se conservan.</small></label> : <p className="of-hint">El formulario conserva su grupo vinculado y la validación de matrículas del padrón.</p>}
+        <h3 className="of-settings-heading"><span>03</span>Presentación y resultados</h3>
         <label className="of-check"><input type="checkbox" checked={settings.shuffleQuestions} onChange={event => patch({ shuffleQuestions: event.currentTarget.checked })} /><span>Mezclar el orden de las preguntas en nuevos intentos</span></label>
         <label className="of-check"><input type="checkbox" checked={settings.shuffleOptions} onChange={event => patch({ shuffleOptions: event.currentTarget.checked })} /><span>Mezclar las opciones de respuesta en nuevos intentos</span></label>
         <label className="of-field">Retroalimentación al alumno<select value={settings.feedbackMode} onChange={event => patch({ feedbackMode: event.currentTarget.value as OnlineFormFeedback })}>{Object.entries(feedbackLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small>{feedbackHints[settings.feedbackMode]} El cambio también afecta la consulta de resultados ya entregados.</small></label>
@@ -654,14 +668,22 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
   return (
     <div className="view-stack online-forms-page">
       <Link className="of-back" to="/forms">← Volver a formularios</Link>
-      <PageHeader eyebrow="EVALUAR · FORMULARIOS" title={form.title} detail={`${form.question_count} preguntas por alumno · ${groupLabel(group)}`}
-        actions={<>
-          <StatusPill tone={statusTones[form.status]}>{statusLabels[form.status]}</StatusPill>
-          {editable ? <><button type="button" className="button secondary" disabled={busy} onClick={onEdit}>Editar borrador</button><button type="button" className="button primary" disabled={busy} onClick={() => confirm('publish')}>Publicar formulario</button></> : form.status === 'published' ? <button type="button" className="button secondary" disabled={busy} onClick={() => confirm('close')}>Cerrar formulario</button> : null}
-        </>} />
+      <section className="of-hero of-detail-hero">
+        <PageHeader eyebrow="EVALUAR · FORMULARIOS" title={form.title} detail={`${form.question_count} preguntas por alumno · ${groupLabel(group)}`}
+          actions={<>
+            <StatusPill tone={statusTones[form.status]}>{statusLabels[form.status]}</StatusPill>
+            {editable ? <><button type="button" className="button secondary" disabled={busy} onClick={onEdit}>Editar borrador</button><button type="button" className="button primary" disabled={busy} onClick={() => confirm('publish')}>Publicar formulario</button></> : form.status === 'published' ? <button type="button" className="button secondary" disabled={busy} onClick={() => confirm('close')}>Cerrar formulario</button> : null}
+          </>} />
+        <dl className="of-metrics" aria-label="Resumen del formulario">
+          <div><dt>Preguntas candidatas</dt><dd>{form.pool_count}</dd></div>
+          <div><dt>Intentos registrados</dt><dd>{detail.attempts.length}</dd></div>
+          <div><dt>Entregas confirmadas</dt><dd>{completed}</dd></div>
+        </dl>
+      </section>
       {notice ? <p className="of-message success" role="status">{notice}</p> : null}
       {form.status !== 'draft' ? (
-        <SectionCard>
+        <SectionCard className="of-share-panel">
+          <div className="of-panel-heading"><span className="of-panel-icon"><Icon name="external" /></span><div><span className="of-step-label">ACCESO DE ALUMNOS</span><h2 className="of-section-title">Enlace del formulario</h2></div></div>
           <div className="of-share">
             <label className="of-field">Enlace para alumnos<input ref={linkInput} value={studentUrl} readOnly onFocus={event => event.target.select()} /></label>
             <div><button type="button" className="button primary" onClick={() => void copyLink()}>Copiar enlace</button><a className="button secondary" href={studentUrl} target="_blank" rel="noopener noreferrer">Abrir<Icon name="external" /></a></div>
@@ -670,10 +692,10 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
           <p className="of-hint">{form.status === 'closed' ? 'El formulario está cerrado. Puedes conservar el enlace como referencia.' : 'Comparte este enlace con tus alumnos. El acceso respeta las fechas de apertura y cierre configuradas.'}</p>
         </SectionCard>
       ) : <p className="of-message neutral">{hasAttempts ? 'Este formulario ya tiene intentos registrados. Puedes actualizar su configuración; la composición de preguntas se conserva.' : 'Este borrador aún no está disponible para los alumnos. Revisa la configuración antes de publicarlo.'}</p>}
-      <SectionCard>
+      <SectionCard className="of-config-panel">
         <div className="of-results-head">
-          <div><h2 className="of-section-title">Configuración</h2><p>Actualiza el título, los plazos y las reglas de acceso, incluso después de publicar.</p></div>
-          <button type="button" className="button secondary" disabled={busy || refreshing} onClick={() => setSettingsForm(form)}>Editar configuración</button>
+          <div><span className="of-step-label">01 · REGLAS DEL FORMULARIO</span><h2 className="of-section-title">Configuración</h2><p>Actualiza el título, los plazos y las reglas de acceso, incluso después de publicar.</p></div>
+          <button type="button" className="button secondary" disabled={busy || refreshing} onClick={() => setSettingsForm(form)}><Icon name="settings" />Editar configuración</button>
         </div>
         <FormOverview form={{ ...form, sections }} group={group} />
         {form.status !== 'draft' && !hasAttempts ? <div className="of-edit-questions"><p className="of-hint">Aún no hay intentos. Puedes volver a borrador para cambiar el banco o la cantidad de preguntas por alumno.</p><button type="button" className="button secondary" disabled={busy || refreshing} onClick={() => confirm('draft')}>Volver a borrador para editar preguntas</button></div> : hasAttempts ? <p className="of-hint">La composición y las preguntas asignadas se conservan porque ya hay intentos registrados.</p> : null}
@@ -682,9 +704,9 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
           <ol>{sections.flatMap(section => (section.items || []).map(item => <li key={item.id}>{item.prompt}<small>{sections.length > 1 ? section.title : item.topic || 'Sin tema'}</small></li>))}</ol>
         </details>
       </SectionCard>
-      <SectionCard>
+      <SectionCard className="of-results-panel">
         <div className="of-results-head">
-          <div><h2>Resultados por intento</h2><p>{completed} enviados · {detail.attempts.length - completed} en curso. Cada fila corresponde a un intento individual.</p></div>
+          <div><span className="of-step-label">02 · SEGUIMIENTO</span><h2>Resultados por intento</h2><p>{completed} enviados · {detail.attempts.length - completed} en curso. Cada fila corresponde a un intento individual.</p></div>
           <div className="of-actions"><button className="button secondary" type="button" onClick={onRefresh} disabled={refreshing || busy}><Icon name="refresh" />{refreshing ? 'Actualizando…' : 'Actualizar resultados'}</button><button type="button" className="button primary" disabled={!detail.attempts.length || exportMutation.isPending} onClick={() => { exportMutation.reset(); exportMutation.mutate(); }}>{exportMutation.isPending ? 'Preparando Excel…' : 'Descargar Excel'}</button></div>
         </div>
         {exportMutation.isError ? <p className="of-message error" role="alert">{onlineFormError(exportMutation.error)}</p> : null}
@@ -695,6 +717,7 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
               <label className="of-field">Estado del intento<select value={resultStatus} onChange={event => { setResultStatus(event.target.value); setPage(1); }}><option value="">Todos los intentos</option><option value="submitted">Enviados</option><option value="in_progress">En curso</option></select></label>
               {resultGroups.length ? <label className="of-field">Grupo declarado<select value={resultGroup} onChange={event => { setResultGroup(event.target.value); setPage(1); }}><option value="">Todos los grupos</option>{resultGroups.map(label => <option key={label} value={label}>{label}</option>)}<option value="__missing__">Sin grupo registrado</option></select></label> : null}
             </div>
+            {visibleAttempts.length ? <p className="of-table-scroll-hint">Desliza la tabla para ver las calificaciones y las acciones de cada intento.</p> : null}
             {visibleAttempts.length ? <div className="of-results-scroll" tabIndex={0} aria-label="Tabla de resultados con desplazamiento horizontal">
               <table className="of-results-table">
                 <caption>Resultados individuales del formulario {form.title}</caption>
