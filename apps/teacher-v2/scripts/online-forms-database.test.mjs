@@ -33,6 +33,9 @@ const state = token => anon('v2_online_form_state', [token]);
 const answer = (token, id, value) => anon('v2_online_form_answer', [token, id, value]);
 const submit = token => anon('v2_online_form_submit', [token]);
 const start = (form, token = randomUUID(), enrollment = '001', name = 'Alumno sintético') => anon('v2_online_form_start', [form.code, name, enrollment, token]);
+const settings = (form, patch, actor = owner, revision = form.revision) => rpc('v2_online_form_update_settings', [form.id, patch, revision], actor);
+const deleteAttempt = (form, attemptId, actor = owner, revision = form.revision) => rpc('v2_online_form_delete_attempt', [form.id, attemptId, revision], actor);
+const deleteForm = (form, actor = owner, revision = form.revision, confirmation = form.title) => rpc('v2_online_form_delete', [form.id, revision, confirmation], actor);
 async function ready(overrides = {}) { const f = await save(payload(overrides)); return status(f.id, 'published'); }
 const allItems = form => form.sections.flatMap(s => s.items);
 const numberOf = async table => Number((await db.query(`select count(*) n from public.${table}`)).rows[0].n);
@@ -278,4 +281,192 @@ test('configurar por primera vez un formulario publicado conserva los intentos p
  await assert.rejects(()=>anon('v2_online_form_set_group_choices',[f.id,['3-09']]), /permission denied/);
  await assert.rejects(()=>save(payload({group_choices:['A','a']})), /no pueden repetirse/);
  await assert.rejects(()=>save(payload({group_id:group,group_choices:['A']})), /no ambos/);
+});
+
+test('editar configuración publicada conserva snapshots, respuestas, entregas y asignaciones', async () => {
+  const f = await ready({ group_choices: ['3-01', '3-02'], feedback_mode: 'score_only' });
+  const activeToken = randomUUID(), submittedToken = randomUUID();
+  const active = await anon('v2_online_form_start_grouped', [f.code, 'Activo', 'ACTIVE', activeToken, '3-01']);
+  const completed = await anon('v2_online_form_start_grouped', [f.code, 'Entregado', 'DONE', submittedToken, '3-02']);
+  const items = new Map(allItems(f).map(i => [i.id, i]));
+  await answer(activeToken, active.items[0].id, items.get(active.items[0].id).correct_answer);
+  await answer(submittedToken, completed.items[0].id, items.get(completed.items[0].id).correct_answer);
+  await submit(submittedToken);
+  const beforeCompleted = (await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [completed.attempt.id])).rows[0].value;
+  const beforeResponses = (await db.query('select * from public.v2_online_form_responses order by attempt_id,item_id')).rows;
+  const cutoff = new Date(Date.now() + 45 * 60000).toISOString();
+  const edited = await settings(f, { title: 'Título revisado', instructions: 'Instrucciones revisadas',
+    closes_at: cutoff, opens_at: null, time_limit_minutes: 30, max_attempts: 2,
+    shuffle_questions: false, shuffle_options: false, feedback_mode: 'score_only', group_choices: ['3-02', '3-03'] });
+  assert.equal(edited.status, 'published'); assert.equal(edited.revision, f.revision + 1);
+  assert.equal(edited.title, 'Título revisado'); assert.deepEqual(allItems(edited), allItems(f));
+  const resumed = await anon('v2_online_form_start_grouped', [f.code, 'Activo', 'ACTIVE', activeToken, '3-01']);
+  assert.deepEqual(resumed.items, active.items); assert.equal(resumed.response_count, 1);
+  assert.equal(resumed.attempt.declared_group, '3-01');
+  assert.equal((await db.query("select expires_at=least(started_at+interval '30 minutes',$2::timestamptz) ok from public.v2_online_form_attempts where id=$1", [active.attempt.id, cutoff])).rows[0].ok, true);
+  assert.deepEqual((await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [completed.attempt.id])).rows[0].value, beforeCompleted);
+  assert.deepEqual((await db.query('select * from public.v2_online_form_responses order by attempt_id,item_id')).rows, beforeResponses);
+  const next = await anon('v2_online_form_start_grouped', [f.code, 'Nuevo', 'NEXT', randomUUID(), '3-03']);
+  for (const item of next.items) assert.deepEqual(item.options, items.get(item.id).options);
+  await assert.rejects(() => anon('v2_online_form_start_grouped', [f.code, 'Nuevo', 'INVALID', randomUUID(), '3-01']), /grupo válido/);
+  noAnswers(resumed); noAnswers(next);
+});
+
+test('gestión exige propietario, revisión vigente, campos permitidos y confirmación exacta', async () => {
+  const f = await ready(), token = randomUUID(), s = await start(f, token);
+  const beforeManagement = await detail(f.id);
+  const calls = [
+    ['v2_online_form_update_settings', [f.id, { title: 'Ajeno' }, f.revision]],
+    ['v2_online_form_delete_attempt', [f.id, s.attempt.id, f.revision]],
+    ['v2_online_form_delete', [f.id, f.revision, f.title]],
+  ];
+  for (const [name, args] of calls) {
+    await assert.rejects(() => rpc(name, args, other), e => e.code === '42501');
+    await assert.rejects(() => anon(name, args), /permission denied/);
+    await assert.rejects(() => rpc(name, args, null, 'authenticated'), e => e.code === '42501');
+  }
+  for (const patch of [{ teacher_id: other }, { sections: [] }, { status: 'draft' }, { group_id: group },
+    { title: null }, { instructions: null }, { max_attempts: null }, { max_attempts: 6 },
+    { shuffle_options: 'true' }, { time_limit_minutes: 0 }, { time_limit_minutes: 1.5 },
+    { feedback_mode: 'unknown' }, { group_choices: ['A', 'a'] },
+    { opens_at: '2026-12-03T12:00:00Z', closes_at: '2026-12-02T12:00:00Z' }]) {
+    await assert.rejects(() => settings(f, patch));
+  }
+  await assert.rejects(() => deleteForm(f, owner, f.revision, f.title.toLowerCase()), /título exacto/);
+  assert.deepEqual(await detail(f.id), beforeManagement);
+  const edited = await settings(f, { title: 'Nueva versión' });
+  await assert.rejects(() => settings(f, { title: 'Obsoleta' }), e => e.code === 'PT409');
+  await assert.rejects(() => deleteAttempt(f, s.attempt.id), e => e.code === 'PT409');
+  await assert.rejects(() => deleteForm(f), e => e.code === 'PT409');
+  await assert.rejects(() => settings(edited, { title: 'Sin revisión' }, owner, null), e => e.code === 'PT409');
+  assert.equal((await detail(f.id)).title, 'Nueva versión');
+});
+
+test('plazos se recalculan desde el inicio, permiten ampliar y quitar límites, sin revivir entregas', async () => {
+  let f = await ready({ closes_at: new Date(Date.now() + 60 * 60000).toISOString(), time_limit_minutes: 60 });
+  const activeToken = randomUUID(), doneToken = randomUUID();
+  const active = await start(f, activeToken, 'ACTIVE'), done = await start(f, doneToken, 'DONE');
+  await submit(doneToken);
+  await db.query("update public.v2_online_form_attempts set started_at=now()-interval '10 minutes',expires_at=now()+interval '50 minutes' where id=$1", [active.attempt.id]);
+  const beforeDone = (await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [done.attempt.id])).rows[0].value;
+  f = await settings(f, { closes_at: new Date(Date.now() + 120 * 60000).toISOString(), time_limit_minutes: 90 });
+  assert.equal((await db.query("select expires_at=started_at+interval '90 minutes' ok from public.v2_online_form_attempts where id=$1", [active.attempt.id])).rows[0].ok, true);
+  f = await settings(f, { closes_at: null, time_limit_minutes: null });
+  assert.equal((await state(activeToken)).attempt.expires_at, null);
+  f = await settings(f, { closes_at: new Date(Date.now() - 60000).toISOString() });
+  const expired = (await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [active.attempt.id])).rows[0].value;
+  assert.equal(expired.status, 'submitted'); assert.equal(expired.auto_submitted, true);
+  f = await settings(f, { closes_at: new Date(Date.now() + 120 * 60000).toISOString() });
+  assert.deepEqual((await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [active.attempt.id])).rows[0].value, expired);
+  assert.deepEqual((await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=$1', [done.attempt.id])).rows[0].value, beforeDone);
+  await assert.rejects(() => start(f, randomUUID(), 'ACTIVE'), /intentos permitidos/);
+});
+
+test('ampliar un plazo finaliza primero un intento ya vencido que aún figuraba activo', async () => {
+  const f = await ready({ closes_at: new Date(Date.now() + 60000).toISOString() }), token = randomUUID();
+  const s = await start(f, token);
+  const item = allItems(f).find(i => i.id === s.items[0].id);
+  await answer(token, item.id, item.correct_answer);
+  await db.query("update public.v2_online_form_attempts set expires_at=now()-interval '1 minute' where id=$1", [s.attempt.id]);
+  const updated = await settings(f, { closes_at: new Date(Date.now() + 3600000).toISOString() });
+  const after = await state(token);
+  assert.equal(after.attempt.status, 'submitted'); assert.equal(after.attempt.auto_submitted, true);
+  assert.equal(after.attempt.score, item.points); assert.equal(after.response_count, 1);
+  assert.deepEqual(after.items, s.items);
+  await assert.rejects(() => start(updated, randomUUID()), /intentos permitidos/);
+});
+
+test('eliminar un intento intermedio libera su número sin cambiar otros resultados', async () => {
+  const f = await ready({ max_attempts: 3 });
+  const tokens = [], attempts = [];
+  for (let i = 0; i < 3; i++) {
+    const token = randomUUID(), s = await start(f, token);
+    tokens.push(token); attempts.push(s.attempt.id);
+    const item = allItems(f).find(x => x.id === s.items[0].id);
+    await answer(token, item.id, item.correct_answer); await submit(token);
+    assert.equal(s.attempt.attempt_no, i + 1);
+  }
+  const retained = (await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=any($1::uuid[]) order by id', [[attempts[0], attempts[2]]])).rows;
+  const removed = await deleteAttempt(f, attempts[1]);
+  assert.equal(removed.deleted, true); assert.equal(removed.remaining_attempts, 1);
+  assert.equal(removed.revision, f.revision + 1);
+  assert.equal((await db.query('select count(*)::int n from public.v2_online_form_responses where attempt_id=$1', [attempts[1]])).rows[0].n, 0);
+  assert.deepEqual((await db.query('select to_jsonb(a) value from public.v2_online_form_attempts a where id=any($1::uuid[]) order by id', [[attempts[0], attempts[2]]])).rows, retained);
+  await assert.rejects(() => state(tokens[1]), /no está disponible/);
+  const next = await start(f, randomUUID());
+  assert.equal(next.attempt.attempt_no, 2); assert.notEqual(next.attempt.id, attempts[1]);
+  assert.equal(await numberOf('v2_online_form_attempts'), 3);
+  await assert.rejects(() => start(f, randomUUID()), /intento activo/);
+});
+
+test('eliminar intento activo borra solo sus respuestas y devuelve el único intento', async () => {
+  const f = await ready(), token = randomUUID(), s = await start(f, token, 'RETRY');
+  await answer(token, s.items[0].id, s.items[0].options[0]);
+  const otherForm = await ready();
+  await assert.rejects(() => deleteAttempt(otherForm, s.attempt.id), /no está disponible/);
+  await deleteAttempt(f, s.attempt.id);
+  assert.equal(await numberOf('v2_online_form_responses'), 0);
+  await assert.rejects(() => state(token), /no está disponible/);
+  const next = await start(f, randomUUID(), ' retry ');
+  assert.equal(next.attempt.attempt_no, 1); assert.equal(next.response_count, 0);
+  assert.equal((await detail(f.id)).pool_count, 8);
+});
+
+test('eliminar evaluación propia confirma título y revisión y elimina solo su contenido y resultados', async () => {
+  const f = await ready(), token = randomUUID(), s = await start(f, token);
+  await answer(token, s.items[0].id, s.items[0].options[0]);
+  const retained = await ready({ title: 'Conservar' });
+  const bankBefore = (await db.query('select to_jsonb(b) value from public.v2_question_bank b order by id')).rows;
+  const deleted = await deleteForm(f);
+  assert.deepEqual(deleted, { deleted: true, form_id: f.id });
+  assert.equal(await numberOf('v2_online_forms'), 1);
+  assert.equal(await numberOf('v2_online_form_attempts'), 0);
+  assert.equal(await numberOf('v2_online_form_responses'), 0);
+  assert.equal((await db.query('select count(*)::int n from public.v2_online_form_items where form_id=$1', [f.id])).rows[0].n, 0);
+  assert.equal((await db.query('select count(*)::int n from public.v2_online_form_sections where form_id=$1', [f.id])).rows[0].n, 0);
+  assert.deepEqual(await detail(retained.id), retained);
+  assert.deepEqual((await db.query('select to_jsonb(b) value from public.v2_question_bank b order by id')).rows, bankBefore);
+  assert.equal(await anon('v2_online_form_meta', [f.code]), null);
+  await assert.rejects(() => state(token), /no está disponible/);
+});
+
+test('el inicio usa hora real tras una transacción demorada y no consume duración durante la espera', async () => {
+  const f = await ready({ time_limit_minutes: 5 });
+  // An isolated long transaction reproduces now() predating admission. Real
+  // multi-connection lock waits are covered by the PostgreSQL integration job.
+  await db.exec('begin');
+  try {
+    const transactionStart = (await db.query('select now() value')).rows[0].value;
+    await db.query("update public.v2_online_forms set closes_at=now()+interval '10 milliseconds' where id=$1", [f.id]);
+    await new Promise(resolve => setTimeout(resolve, 35));
+    await db.exec('savepoint rejected_start');
+    await assert.rejects(() => db.query('select public.v2_online_form_start($1,$2,$3,$4)', [f.code, 'Demorado', 'LATE', randomUUID()]), /ya cerró/);
+    await db.exec('rollback to savepoint rejected_start');
+    assert.equal(await numberOf('v2_online_form_attempts'), 0);
+    await db.query('update public.v2_online_forms set closes_at=null where id=$1', [f.id]);
+    const started = (await db.query('select public.v2_online_form_start($1,$2,$3,$4) result', [f.code, 'Admitido', 'NOW', randomUUID()])).rows[0].result;
+    assert.ok(new Date(started.attempt.started_at).getTime() > new Date(transactionStart).getTime());
+    assert.equal(new Date(started.attempt.expires_at).getTime() - new Date(started.attempt.started_at).getTime(), 5 * 60000);
+  } finally { await db.exec('rollback'); }
+});
+
+test('answer, state y submit evalúan vencimiento real aunque la transacción empezó antes', async () => {
+  const f = await ready(), tokens = [randomUUID(), randomUUID(), randomUUID()], attempts = [];
+  for (let n = 0; n < 3; n++) attempts.push(await start(f, tokens[n], `CLOCK-${n}`));
+  const firstItem = allItems(f).find(i => i.id === attempts[0].items[0].id);
+  await answer(tokens[0], firstItem.id, firstItem.correct_answer);
+  await db.exec('begin');
+  try {
+    await db.query("update public.v2_online_form_attempts set expires_at=now()+interval '10 milliseconds' where form_id=$1", [f.id]);
+    await new Promise(resolve => setTimeout(resolve, 35));
+    const rejected = (await db.query('select public.v2_online_form_answer($1,$2,$3) result', [tokens[0], firstItem.id, firstItem.options.find(option => option !== firstItem.correct_answer)])).rows[0].result;
+    assert.deepEqual([rejected.saved, rejected.expired, rejected.submitted], [false, true, true]);
+    const preserved = (await db.query('select answer from public.v2_online_form_responses where attempt_id=$1 and item_id=$2', [attempts[0].attempt.id, firstItem.id])).rows[0];
+    assert.equal(preserved.answer, firstItem.correct_answer);
+    const observed = (await db.query('select public.v2_online_form_state($1) result', [tokens[1]])).rows[0].result;
+    const submitted = (await db.query('select public.v2_online_form_submit($1) result', [tokens[2]])).rows[0].result;
+    for (const result of [observed, submitted]) {
+      assert.equal(result.attempt.status, 'submitted'); assert.equal(result.attempt.auto_submitted, true);
+    }
+  } finally { await db.exec('rollback'); }
 });

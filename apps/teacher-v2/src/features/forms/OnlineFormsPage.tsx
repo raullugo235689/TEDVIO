@@ -7,6 +7,8 @@ import { useAcademicDraft, type AcademicDraft } from '../../core/useAcademicDraf
 import {
   closeOnlineForm,
   compatibleOnlineFormQuestion,
+  deleteOnlineForm,
+  deleteOnlineFormAttempt,
   emptyOnlineFormDraft,
   fetchOnlineFormDetail,
   fetchOnlineFormsWorkspace,
@@ -14,16 +16,21 @@ import {
   onlineFormDraftFromDetail,
   onlineFormDraftPayload,
   onlineFormError,
+  onlineFormSettingsFromForm,
+  onlineFormSettingsPayload,
   onlineFormsWorkspaceKey,
   onlineFormStudentUrl,
   onlineFormTopic,
   publishOnlineForm,
+  returnOnlineFormToDraft,
   saveOnlineFormDraft,
+  updateOnlineFormSettings,
   type OnlineForm,
   type OnlineFormAttempt,
   type OnlineFormDetail,
   type OnlineFormDraft,
   type OnlineFormFeedback,
+  type OnlineFormSettings,
   type OnlineFormsWorkspace,
   type OnlineFormStatus,
 } from '../../core/online-forms';
@@ -50,6 +57,7 @@ const selectionLabels: Record<OnlineFormDraft['selectionMode'], string> = {
   all: 'Todas las seleccionadas', random: 'Azar global', topic_quotas: 'Cuotas por tema',
 };
 const PAGE_SIZE = 12;
+type FormStatusAction = 'publish' | 'close' | 'draft';
 
 function groupLabel(group?: GroupRecord): string {
   if (!group) return 'Sin grupo';
@@ -450,6 +458,55 @@ function AttemptDialog({ attempt, detail, onDismiss }: { attempt: OnlineFormAtte
   );
 }
 
+function OnlineFormSettingsDialog({ form, onDismiss, onSaved }: {
+  form: OnlineForm;
+  onDismiss: () => void;
+  onSaved: (form: OnlineForm) => void;
+}) {
+  const [settings, setSettings] = useState(() => onlineFormSettingsFromForm(form));
+  const validationError = useMemo(() => {
+    try { onlineFormSettingsPayload(settings); return ''; }
+    catch (error) { return onlineFormError(error); }
+  }, [settings]);
+  const mutation = useMutation({
+    mutationKey: ['online-form-settings', form.id],
+    mutationFn: () => updateOnlineFormSettings(form, settings),
+    onSuccess: onSaved,
+  });
+  const patch = (value: Partial<OnlineFormSettings>) => {
+    mutation.reset();
+    setSettings(current => ({ ...current, ...value }));
+  };
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (
+    <ActionDialog className="of-dialog of-settings-dialog" eyebrow="TEDVIO · CONFIGURACIÓN" title="Editar configuración"
+      detail={`Los cambios se guardarán en «${form.title}» y conservarán su estado ${statusLabels[form.status].toLocaleLowerCase('es-MX')}.`}
+      confirmLabel="Guardar configuración" busy={mutation.isPending} confirmDisabled={!!validationError}
+      error={mutation.isError ? onlineFormError(mutation.error) : undefined} onDismiss={onDismiss}
+      onConfirm={() => { if (!validationError && !mutation.isPending) mutation.mutate(); }} focusStart>
+      <fieldset className="of-settings-fields" disabled={mutation.isPending}>
+        <label className="of-field">Título<input required maxLength={200} value={settings.title} onChange={event => patch({ title: event.currentTarget.value })} /></label>
+        <label className="of-field">Instrucciones<textarea rows={3} maxLength={10000} value={settings.instructions} onChange={event => patch({ instructions: event.currentTarget.value })} /></label>
+        <div className="of-grid-two">
+          <label className="of-field">Apertura<input type="datetime-local" value={settings.opensAt} onChange={event => patch({ opensAt: event.currentTarget.value })} /><small>Sin fecha: disponible cuando esté publicado.</small></label>
+          <label className="of-field">Cierre<input type="datetime-local" value={settings.closesAt} onChange={event => patch({ closesAt: event.currentTarget.value })} /><small>Sin fecha: cierre manual.</small></label>
+        </div>
+        <p className="of-hint">Zona horaria de estas fechas: {timeZone}. El cierre y la duración actualizan el plazo de los intentos en curso; un plazo vencido puede finalizarlos con sus respuestas guardadas.</p>
+        <div className="of-grid-two">
+          <label className="of-field">Duración por intento (minutos)<input type="number" min={1} max={300} step={1} value={settings.timeLimitMinutes ?? ''} onChange={event => patch({ timeLimitMinutes: event.currentTarget.value === '' ? null : Number(event.currentTarget.value) })} /><small>Deja vacío para no limitar la duración.</small></label>
+          <label className="of-field">Intentos máximos por matrícula<select value={settings.maxAttempts} onChange={event => patch({ maxAttempts: Number(event.currentTarget.value) })}>{[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count}</option>)}</select><small>Los intentos ya registrados siguen contando.</small></label>
+        </div>
+        {!form.group_id ? <label className="of-field">Grupos disponibles para el alumno<input value={settings.groupChoicesText} onChange={event => patch({ groupChoicesText: event.currentTarget.value })} placeholder="3-01, 3-02, 3-03" /><small>Separa los grupos por comas. La lista se aplica a nuevos intentos; los grupos ya registrados se conservan.</small></label> : <p className="of-hint">El formulario conserva su grupo vinculado y la validación de matrículas del padrón.</p>}
+        <label className="of-check"><input type="checkbox" checked={settings.shuffleQuestions} onChange={event => patch({ shuffleQuestions: event.currentTarget.checked })} /><span>Mezclar el orden de las preguntas en nuevos intentos</span></label>
+        <label className="of-check"><input type="checkbox" checked={settings.shuffleOptions} onChange={event => patch({ shuffleOptions: event.currentTarget.checked })} /><span>Mezclar las opciones de respuesta en nuevos intentos</span></label>
+        <label className="of-field">Retroalimentación al alumno<select value={settings.feedbackMode} onChange={event => patch({ feedbackMode: event.currentTarget.value as OnlineFormFeedback })}>{Object.entries(feedbackLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small>{feedbackHints[settings.feedbackMode]} El cambio también afecta la consulta de resultados ya entregados.</small></label>
+        <p className="of-message neutral">Las preguntas, las respuestas guardadas y el orden asignado a cada intento se conservan. Los resultados entregados no se recalculan.</p>
+        {validationError ? <p className="of-message error" role="alert">{validationError}</p> : null}
+      </fieldset>
+    </ActionDialog>
+  );
+}
+
 function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }: {
   detail: OnlineFormDetail;
   groups: GroupRecord[];
@@ -458,12 +515,17 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
   refreshing: boolean;
 }) {
   const auth = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { form } = detail;
   const sections = form.sections || detail.results.sections || [];
   const hasAttempts = (form.attempt_count || 0) > 0 || detail.attempts.length > 0;
   const editable = form.status === 'draft' && !hasAttempts;
-  const [confirmation, setConfirmation] = useState<'publish' | 'close' | null>(null);
+  const [confirmation, setConfirmation] = useState<FormStatusAction | null>(null);
+  const [settingsForm, setSettingsForm] = useState<OnlineForm | null>(null);
+  const [attemptToDelete, setAttemptToDelete] = useState<{ form: OnlineForm; attempt: OnlineFormAttempt } | null>(null);
+  const [formToDelete, setFormToDelete] = useState<OnlineFormDetail | null>(null);
+  const [deleteTitle, setDeleteTitle] = useState('');
   const [notice, setNotice] = useState('');
   const [copyError, setCopyError] = useState('');
   const [resultQuery, setResultQuery] = useState('');
@@ -488,18 +550,36 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
   const currentPage = Math.min(page, pageCount);
   const visibleAttempts = filteredAttempts.slice((currentPage - 1) * 20, currentPage * 20);
 
+  function replaceForm(saved: OnlineForm) {
+    queryClient.setQueryData<OnlineFormDetail>(onlineFormDetailKey(auth.user?.id, form.id), previous => previous ? {
+      ...previous, form: saved, results: { ...previous.results, form: saved },
+    } : previous);
+    void queryClient.invalidateQueries({ queryKey: onlineFormsWorkspaceKey(auth.user?.id) });
+    void queryClient.invalidateQueries({ queryKey: onlineFormDetailKey(auth.user?.id, form.id) });
+  }
+
   const statusMutation = useMutation({
     mutationKey: ['online-form-write', auth.user?.id],
-    mutationFn: async (action: 'publish' | 'close') => {
+    mutationFn: async (action: FormStatusAction) => {
       if (!auth.user) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
       if (action === 'publish') {
         const latest = await fetchOnlineFormDetail(auth.user, form.id);
         if (latest.form.status !== 'draft' || (latest.form.attempt_count || 0) > 0 || latest.attempts.length > 0 || latest.form.updated_at !== form.updated_at) throw new Error('El borrador cambió. Actualiza el formulario y revisa la configuración antes de publicar.');
         await publishOnlineForm(auth.user, form.id);
+      } else if (action === 'draft') {
+        const latest = await fetchOnlineFormDetail(auth.user, form.id);
+        if ((latest.form.attempt_count || 0) > 0 || latest.attempts.length > 0 || latest.form.updated_at !== form.updated_at) throw new Error('El formulario cambió o ya tiene intentos. Actualízalo antes de editar sus preguntas.');
+        return { action, saved: await returnOnlineFormToDraft(auth.user, form.id) };
       } else await closeOnlineForm(auth.user, form.id);
-      return action;
+      return { action, saved: null };
     },
-    onSuccess: action => {
+    onSuccess: ({ action, saved }) => {
+      if (saved) {
+        replaceForm(saved);
+        setConfirmation(null);
+        onEdit();
+        return;
+      }
       const status: OnlineFormStatus = action === 'publish' ? 'published' : 'closed';
       queryClient.setQueryData<OnlineFormDetail>(onlineFormDetailKey(auth.user?.id, form.id), previous => previous ? {
         ...previous, form: { ...previous.form, status }, results: { ...previous.results, form: { ...previous.results.form, status } },
@@ -508,6 +588,40 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
       void queryClient.invalidateQueries({ queryKey: onlineFormDetailKey(auth.user?.id, form.id) });
       setConfirmation(null);
       setNotice(action === 'publish' ? 'Formulario publicado. Ya puedes copiar el enlace para tus alumnos.' : 'Formulario cerrado. Los resultados permanecen disponibles.');
+    },
+  });
+
+  const deleteAttemptMutation = useMutation({
+    mutationKey: ['online-form-write', auth.user?.id],
+    mutationFn: async (snapshot: { form: OnlineForm; attempt: OnlineFormAttempt }) => {
+      if (!auth.user) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+      return { deleted: await deleteOnlineFormAttempt(snapshot.form, snapshot.attempt.id), attempt: snapshot.attempt };
+    },
+    onSuccess: ({ deleted, attempt }) => {
+      queryClient.setQueryData<OnlineFormDetail>(onlineFormDetailKey(auth.user?.id, form.id), previous => {
+        if (!previous) return previous;
+        const attempts = previous.attempts.filter(value => value.id !== deleted.attempt_id);
+        const updated = { ...previous.form, revision: deleted.revision, attempt_count: attempts.length, submitted_count: attempts.filter(value => value.status === 'submitted').length };
+        return { ...previous, form: updated, attempts, results: { ...previous.results, form: updated, attempts } };
+      });
+      void queryClient.invalidateQueries({ queryKey: onlineFormsWorkspaceKey(auth.user?.id) });
+      void queryClient.invalidateQueries({ queryKey: onlineFormDetailKey(auth.user?.id, form.id) });
+      setAttemptToDelete(null);
+      setSelectedAttemptId(null);
+      setNotice(`Se eliminó el intento ${attempt.attempt_no} de ${attempt.display_name}, matrícula ${attempt.enrollment}. ${deleted.remaining_attempts > 0 ? `Le quedan ${deleted.remaining_attempts} ${deleted.remaining_attempts === 1 ? 'intento disponible' : 'intentos disponibles'} dentro del límite configurado.` : 'No le quedan intentos disponibles con el límite actual.'}`);
+    },
+  });
+  const deleteFormMutation = useMutation({
+    mutationKey: ['online-form-write', auth.user?.id],
+    mutationFn: async (snapshot: { form: OnlineForm; confirmation: string }) => {
+      if (!auth.user) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+      return deleteOnlineForm(snapshot.form, snapshot.confirmation);
+    },
+    onSuccess: deleted => {
+      queryClient.setQueryData<OnlineFormsWorkspace>(onlineFormsWorkspaceKey(auth.user?.id), previous => previous ? { ...previous, forms: previous.forms.filter(value => value.id !== deleted.form_id) } : previous);
+      void queryClient.invalidateQueries({ queryKey: onlineFormsWorkspaceKey(auth.user?.id) });
+      navigate('/forms');
+      queryClient.removeQueries({ queryKey: onlineFormDetailKey(auth.user?.id, deleted.form_id) });
     },
   });
 
@@ -534,8 +648,8 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
     }
   }
 
-  function confirm(action: 'publish' | 'close') { statusMutation.reset(); setConfirmation(action); }
-  const busy = statusMutation.isPending;
+  function confirm(action: FormStatusAction) { statusMutation.reset(); setConfirmation(action); }
+  const busy = statusMutation.isPending || deleteAttemptMutation.isPending || deleteFormMutation.isPending;
 
   return (
     <div className="view-stack online-forms-page">
@@ -555,10 +669,14 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
           {copyError ? <p className="of-hint" role="alert">{copyError}</p> : null}
           <p className="of-hint">{form.status === 'closed' ? 'El formulario está cerrado. Puedes conservar el enlace como referencia.' : 'Comparte este enlace con tus alumnos. El acceso respeta las fechas de apertura y cierre configuradas.'}</p>
         </SectionCard>
-      ) : <p className="of-message neutral">{hasAttempts ? 'Este formulario ya tiene intentos registrados y su configuración está protegida.' : 'Este borrador aún no está disponible para los alumnos. Revisa la configuración antes de publicarlo.'}</p>}
+      ) : <p className="of-message neutral">{hasAttempts ? 'Este formulario ya tiene intentos registrados. Puedes actualizar su configuración; la composición de preguntas se conserva.' : 'Este borrador aún no está disponible para los alumnos. Revisa la configuración antes de publicarlo.'}</p>}
       <SectionCard>
-        <h2 className="of-section-title">Configuración</h2><p className="of-section-intro">{editable ? 'Podrás editar estos datos mientras el formulario sea un borrador.' : 'Las preguntas y la configuración se conservan con la versión aplicada.'}</p>
+        <div className="of-results-head">
+          <div><h2 className="of-section-title">Configuración</h2><p>Actualiza el título, los plazos y las reglas de acceso, incluso después de publicar.</p></div>
+          <button type="button" className="button secondary" disabled={busy || refreshing} onClick={() => setSettingsForm(form)}>Editar configuración</button>
+        </div>
         <FormOverview form={{ ...form, sections }} group={group} />
+        {form.status !== 'draft' && !hasAttempts ? <div className="of-edit-questions"><p className="of-hint">Aún no hay intentos. Puedes volver a borrador para cambiar el banco o la cantidad de preguntas por alumno.</p><button type="button" className="button secondary" disabled={busy || refreshing} onClick={() => confirm('draft')}>Volver a borrador para editar preguntas</button></div> : hasAttempts ? <p className="of-hint">La composición y las preguntas asignadas se conservan porque ya hay intentos registrados.</p> : null}
         <details className="of-pool-preview">
           <summary>Revisar {form.pool_count} preguntas candidatas</summary>
           <ol>{sections.flatMap(section => (section.items || []).map(item => <li key={item.id}>{item.prompt}<small>{sections.length > 1 ? section.title : item.topic || 'Sin tema'}</small></li>))}</ol>
@@ -580,7 +698,7 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
             {visibleAttempts.length ? <div className="of-results-scroll" tabIndex={0} aria-label="Tabla de resultados con desplazamiento horizontal">
               <table className="of-results-table">
                 <caption>Resultados individuales del formulario {form.title}</caption>
-                <thead><tr><th scope="col">Alumno</th><th scope="col">Grupo</th><th scope="col">Intento</th><th scope="col">Estado</th><th scope="col">Puntos</th><th scope="col">Calificación / 10</th><th scope="col">Inicio / envío</th><th scope="col">Detalle</th></tr></thead>
+                <thead><tr><th scope="col">Alumno</th><th scope="col">Grupo</th><th scope="col">Intento</th><th scope="col">Estado</th><th scope="col">Puntos</th><th scope="col">Calificación / 10</th><th scope="col">Inicio / envío</th><th scope="col">Acciones</th></tr></thead>
                 <tbody>{visibleAttempts.map(attempt => <tr key={attempt.id}>
                   <td><strong>{attempt.display_name}</strong><small>{attempt.enrollment || 'Sin matrícula'}</small></td>
                   <td>{attempt.declared_group || form.group_name || 'Sin grupo registrado'}</td>
@@ -589,7 +707,7 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
                   <td>{attempt.status === 'submitted' && attempt.score != null ? `${attempt.score} / ${attempt.max_score ?? form.question_count}` : '—'}</td>
                   <td><span className="of-result-grade">{resultGrade(attempt)}</span></td>
                   <td>{dateTime(attempt.started_at)}<small>{attempt.submitted_at ? `Envío: ${dateTime(attempt.submitted_at)}` : 'Envío pendiente'}</small></td>
-                  <td><button className="button ghost compact" type="button" aria-label={`Ver respuestas de ${attempt.display_name}, intento ${attempt.attempt_no}`} onClick={() => setSelectedAttemptId(attempt.id)}>Ver respuestas</button></td>
+                  <td><div className="of-attempt-actions"><button className="button ghost compact" type="button" aria-label={`Ver respuestas de ${attempt.display_name}, intento ${attempt.attempt_no}`} disabled={busy} onClick={() => setSelectedAttemptId(attempt.id)}>Ver respuestas</button><button className="button ghost compact of-delete-action" type="button" aria-label={`Eliminar intento ${attempt.attempt_no} de ${attempt.display_name}, matrícula ${attempt.enrollment}`} disabled={busy || refreshing} onClick={() => { deleteAttemptMutation.reset(); setAttemptToDelete({ form, attempt }); }}>Eliminar intento</button></div></td>
                 </tr>)}</tbody>
               </table>
             </div> : <p className="of-bank-empty">No hay intentos que coincidan con esta búsqueda.</p>}
@@ -598,11 +716,32 @@ function OnlineFormDetailView({ detail, groups, onEdit, onRefresh, refreshing }:
           </>
         ) : <EmptyState icon="grades" title="Todavía no hay intentos registrados" detail={form.status === 'draft' ? 'Los resultados aparecerán después de publicar el formulario y recibir respuestas.' : 'Cuando un alumno comience, podrás consultar su avance y su resultado. Usa Actualizar resultados para revisar nuevos envíos.'} />}
       </SectionCard>
-      {confirmation ? <ActionDialog className="of-dialog" eyebrow="TEDVIO · FORMULARIOS" title={confirmation === 'publish' ? '¿Publicar este formulario?' : '¿Cerrar este formulario?'}
-        detail={confirmation === 'publish' ? 'Las preguntas y la configuración quedarán fijadas. El alumnado podrá responder según las fechas configuradas.' : 'Se cerrará el acceso y los intentos en curso se enviarán automáticamente con las respuestas guardadas. Los resultados se conservarán para su consulta y descarga.'}
-        confirmLabel={confirmation === 'publish' ? 'Publicar y obtener enlace' : 'Cerrar formulario'} danger={confirmation === 'close'} busy={busy}
+      <SectionCard className="of-delete-panel">
+        <div><h2 className="of-section-title">Eliminar formulario</h2><p>Elimina este formulario y todos sus intentos, respuestas y resultados. Las preguntas del banco se conservan.</p></div>
+        <button type="button" className="button danger" disabled={busy || refreshing} onClick={() => { deleteFormMutation.reset(); setDeleteTitle(''); setFormToDelete(detail); }}>Eliminar formulario</button>
+      </SectionCard>
+      {confirmation ? <ActionDialog className="of-dialog" eyebrow="TEDVIO · FORMULARIOS" title={confirmation === 'publish' ? '¿Publicar este formulario?' : confirmation === 'draft' ? '¿Volver a borrador?' : '¿Cerrar este formulario?'}
+        detail={confirmation === 'publish' ? 'El alumnado podrá responder según las fechas configuradas. Podrás actualizar la configuración desde el detalle del formulario.' : confirmation === 'draft' ? 'El enlace dejará de aceptar intentos mientras editas las preguntas. Deberás publicar de nuevo para que los alumnos puedan responder.' : 'Se cerrará el acceso y los intentos en curso se enviarán automáticamente con las respuestas guardadas. Los resultados se conservarán para su consulta y descarga.'}
+        confirmLabel={confirmation === 'publish' ? 'Publicar y obtener enlace' : confirmation === 'draft' ? 'Volver a borrador' : 'Cerrar formulario'} danger={confirmation === 'close'} busy={busy}
         error={statusMutation.isError ? onlineFormError(statusMutation.error) : undefined} onDismiss={() => setConfirmation(null)} onConfirm={() => statusMutation.mutate(confirmation)}>
         {confirmation === 'publish' ? <dl className="of-overview"><div><dt>Preguntas por alumno</dt><dd>{form.question_count}</dd></div><div><dt>Intentos máximos</dt><dd>{form.max_attempts}</dd></div><div><dt>Tiempo</dt><dd>{form.time_limit_minutes ? `${form.time_limit_minutes} minutos` : 'Sin límite'}</dd></div><div><dt>Acceso</dt><dd>{form.group_id ? `Matrículas de ${groupLabel(group)}` : form.group_choices?.length ? `Por enlace, grupo declarado: ${form.group_choices.join(', ')}` : 'Por enlace, con nombre y matrícula'}</dd></div><div><dt>Apertura</dt><dd>{form.opens_at ? dateTime(form.opens_at) : 'Al publicar'}</dd></div><div><dt>Cierre</dt><dd>{form.closes_at ? dateTime(form.closes_at) : 'Manual'}</dd></div><div><dt>Retroalimentación</dt><dd>{feedbackLabels[form.feedback_mode]}</dd></div></dl> : null}
+      </ActionDialog> : null}
+      {settingsForm ? <OnlineFormSettingsDialog form={settingsForm} onDismiss={() => setSettingsForm(null)} onSaved={saved => { replaceForm(saved); setSettingsForm(null); setNotice('Configuración guardada. El formulario conserva su enlace y su estado.'); }} /> : null}
+      {attemptToDelete ? <ActionDialog className="of-dialog" eyebrow="TEDVIO · ELIMINAR INTENTO" title="¿Eliminar este intento?"
+        detail={`Eliminarás el intento ${attemptToDelete.attempt.attempt_no} de ${attemptToDelete.attempt.display_name}, matrícula ${attemptToDelete.attempt.enrollment}, junto con sus respuestas y resultado. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar este intento" danger busy={deleteAttemptMutation.isPending} error={deleteAttemptMutation.isError ? onlineFormError(deleteAttemptMutation.error) : undefined}
+        onDismiss={() => setAttemptToDelete(null)} onConfirm={() => { if (!deleteAttemptMutation.isPending) deleteAttemptMutation.mutate(attemptToDelete); }}>
+        <dl className="of-overview"><div><dt>Alumno</dt><dd>{attemptToDelete.attempt.display_name}</dd></div><div><dt>Matrícula</dt><dd>{attemptToDelete.attempt.enrollment}</dd></div><div><dt>Intento</dt><dd>{attemptToDelete.attempt.attempt_no}</dd></div><div><dt>Estado</dt><dd>{attemptToDelete.attempt.status === 'submitted' ? 'Enviado' : 'En curso'}</dd></div></dl>
+        <p className="of-hint">Este intento dejará de contar para el máximo permitido de esta matrícula. El alumno podrá empezar otro si tiene cupo disponible, el formulario está abierto y no tiene otro intento en curso.</p>
+      </ActionDialog> : null}
+      {formToDelete ? <ActionDialog className="of-dialog" eyebrow="TEDVIO · ELIMINAR FORMULARIO" title="¿Eliminar el formulario y sus resultados?"
+        detail={`Se eliminará «${formToDelete.form.title}». Su enlace dejará de funcionar y se borrarán todos sus intentos y respuestas de forma permanente.`}
+        confirmLabel="Eliminar formulario y resultados" danger busy={deleteFormMutation.isPending} confirmDisabled={deleteTitle !== formToDelete.form.title}
+        error={deleteFormMutation.isError ? onlineFormError(deleteFormMutation.error) : undefined} onDismiss={() => setFormToDelete(null)}
+        onConfirm={() => { if (deleteTitle === formToDelete.form.title && !deleteFormMutation.isPending) deleteFormMutation.mutate({ form: formToDelete.form, confirmation: deleteTitle }); }}>
+        <dl className="of-overview"><div><dt>Intentos registrados</dt><dd>{formToDelete.attempts.length}</dd></div><div><dt>Resultados entregados</dt><dd>{formToDelete.attempts.filter(attempt => attempt.status === 'submitted').length}</dd></div><div><dt>Intentos en curso</dt><dd>{formToDelete.attempts.filter(attempt => attempt.status === 'in_progress').length}</dd></div><div><dt>Preguntas del banco</dt><dd>Se conservan</dd></div></dl>
+        <p className="of-hint">Si necesitas conservar los resultados, descarga el Excel antes de continuar. El borrado también incluye cualquier intento que se registre antes de confirmar.</p>
+        <label className="of-field of-confirm-title">Escribe el título exacto para confirmar<input value={deleteTitle} disabled={deleteFormMutation.isPending} autoComplete="off" spellCheck={false} onChange={event => setDeleteTitle(event.currentTarget.value)} /><small>{formToDelete.form.title}</small></label>
       </ActionDialog> : null}
       {selectedAttempt ? <AttemptDialog attempt={selectedAttempt} detail={detail} onDismiss={() => setSelectedAttemptId(null)} /> : null}
     </div>

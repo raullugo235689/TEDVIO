@@ -4,9 +4,10 @@ import { fetchAllPages } from './data-pages';
 import type { BankQuestion } from './bank';
 import type { GroupRecord } from './types';
 import {
-  compatibleOnlineFormQuestion, onlineFormDraftPayload, normalizeOnlineFormState,
+  compatibleOnlineFormQuestion, onlineFormDraftPayload, onlineFormSettingsFromForm, onlineFormSettingsPayload, normalizeOnlineFormState,
   type OnlineForm, type OnlineFormDetail, type OnlineFormDraft, type OnlineFormMeta,
   type OnlineFormResults, type OnlineFormsWorkspace, type RawOnlineFormState,
+  type OnlineFormSettings, type OnlineFormAttemptDeletion, type OnlineFormDeletion,
 } from './online-forms-model';
 export * from './online-forms-model';
 
@@ -21,8 +22,8 @@ export function onlineFormError(error: unknown): string {
   return message;
 }
 async function call<T>(name: string, args: Record<string, unknown> = {}, publicCall = false): Promise<T> {
-  const { data, error } = await (publicCall ? respondent : supabase).rpc(name, args);
-  if (error) throw new Error(onlineFormError(error));
+  const { data, error, status } = await (publicCall ? respondent : supabase).rpc(name, args);
+  if (error) throw Object.assign(new Error(onlineFormError(error)), { code: error.code, status });
   if (data == null) throw new Error('El formulario no está disponible.');
   return data as T;
 }
@@ -55,6 +56,27 @@ export async function publishOnlineForm(_user: User, id: string): Promise<void> 
 }
 export async function closeOnlineForm(_user: User, id: string): Promise<void> {
   await call('v2_online_form_set_status', { p_form_id: id, p_status: 'closed' });
+}
+export async function returnOnlineFormToDraft(_user: User, id: string): Promise<OnlineForm> {
+  return call<OnlineForm>('v2_online_form_set_status', { p_form_id: id, p_status: 'draft' });
+}
+function formRevision(form: Pick<OnlineForm, 'revision'>): number {
+  if (!Number.isInteger(form.revision)) throw new Error('Actualiza el formulario antes de continuar.');
+  return form.revision!;
+}
+export async function updateOnlineFormSettings(form: OnlineForm, settings: OnlineFormSettings): Promise<OnlineForm> {
+  const payload = onlineFormSettingsPayload(settings);
+  // Keep the stored instants unchanged when only another field was edited.
+  const original = onlineFormSettingsFromForm(form);
+  if (settings.opensAt === original.opensAt) payload.opens_at = form.opens_at;
+  if (settings.closesAt === original.closesAt) payload.closes_at = form.closes_at;
+  return call<OnlineForm>('v2_online_form_update_settings', { p_form_id: form.id, p_settings: payload, p_revision: formRevision(form) });
+}
+export async function deleteOnlineFormAttempt(form: OnlineForm, attemptId: string): Promise<OnlineFormAttemptDeletion> {
+  return call<OnlineFormAttemptDeletion>('v2_online_form_delete_attempt', { p_form_id: form.id, p_attempt_id: attemptId, p_revision: formRevision(form) });
+}
+export async function deleteOnlineForm(form: OnlineForm, confirmation: string): Promise<OnlineFormDeletion> {
+  return call<OnlineFormDeletion>('v2_online_form_delete', { p_form_id: form.id, p_revision: formRevision(form), p_confirmation: confirmation });
 }
 export function onlineFormStudentUrl(form: Pick<OnlineForm, 'code'>): string {
   return `${window.location.origin}/teacher#/form/${encodeURIComponent(form.code)}`;

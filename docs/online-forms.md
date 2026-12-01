@@ -10,13 +10,21 @@ Ejemplo: un banco de 70 preguntas puede asignar 35 mediante cupos de 10, 10, 8 y
 
 Cada pregunta vale un punto en el editor de esta versión. La configuración admite de 1 a 5 intentos por matrícula, tiempo opcional de 1 a 300 minutos, apertura y cierre opcionales, mezcla de opciones y tres políticas de retroalimentación: solo calificación, respuestas al enviar o resultados y respuestas después del cierre. Una fecha vacía de cierre requiere cerrarlo manualmente para liberar la retroalimentación configurada para el cierre.
 
-Guarda el borrador, revisa su composición y pulsa **Publicar formulario**. Copia el enlace que aparece; el alumno puede abrirlo sin una cuenta docente. El borrador no admite respuestas. Tras el primer intento, la composición y las reglas quedan congeladas. El cierre finaliza los intentos abiertos utilizando exclusivamente las respuestas guardadas.
+Guarda el borrador, revisa su composición y pulsa **Publicar formulario**. Copia el enlace que aparece; el alumno puede abrirlo sin una cuenta docente. El borrador no admite respuestas. Tras el primer intento se conserva la composición de preguntas; **Configuración** permite editar el título, las instrucciones, los plazos, la duración, el número de intentos, los grupos declarados, la mezcla y la retroalimentación sin sustituir las preguntas ni los resultados. El cierre finaliza los intentos abiertos utilizando exclusivamente las respuestas guardadas.
+
+Los cambios de duración y cierre actualizan el vencimiento de los intentos activos. La duración siempre cuenta desde su inicio original. Los intentos ya entregados no vuelven a abrirse; los vencidos se finalizan antes de aplicar una ampliación. Cambiar la apertura afecta a los nuevos inicios. Cambiar la mezcla afecta a los intentos futuros: las preguntas y el orden de opciones ya asignados se conservan. La política de retroalimentación se aplica también al consultar resultados anteriores.
+
+Desde los resultados se puede **Eliminar intento** después de confirmar su alumno, matrícula y número: se borran sus respuestas y calificación, y ese registro deja de contar para el límite de su matrícula. La interfaz muestra cuántos intentos disponibles quedan. Comenzar otro requiere cupo, un formulario disponible y no tener un intento en curso. Los demás intentos conservan sus números y resultados. **Eliminar formulario** requiere escribir su título exacto, muestra los intentos y resultados afectados y borra sus secciones, preguntas copiadas, intentos y respuestas; el banco de preguntas permanece intacto. Descarga antes el Excel si necesitas conservar los resultados. Las operaciones comprueban el propietario y la revisión vigente para evitar sobrescribir otra edición.
+
+Si todavía no hay intentos, **Volver a borrador para editar preguntas** permite cambiar el banco o la cantidad asignada mediante el editor completo. El enlace deja de aceptar respuestas hasta publicar de nuevo. **Editar configuración** conserva el estado y el enlace del formulario; las fechas se introducen en la zona horaria indicada por la interfaz.
 
 ## Experiencia del alumno
 
 El alumno declara su nombre y matrícula. En formularios vinculados a un grupo, la matrícula debe corresponder a un alumno activo y el nombre se toma del padrón. Esto no sustituye un mecanismo de autenticación de identidad personal.
 
 El dispositivo conserva un secreto aleatorio generado antes de iniciar. El servidor almacena únicamente su hash. Ese secreto permite reanudar el mismo intento después de una recarga o una respuesta de red perdida. La matrícula por sí sola no recupera el acceso a otro intento. Cambiar de dispositivo o borrar el almacenamiento puede impedir reanudar; el mensaje explica que se debe usar el navegador original. El acceso puede cerrarse explícitamente después de entregar.
+
+Si el docente eliminó el intento, una respuesta definitiva del servidor permite **Preparar un nuevo intento** en ese mismo navegador. El alumno conserva su nombre, matrícula y grupo, confirma sus datos y comienza con un nuevo acceso; se vuelven a comprobar el cupo y las fechas. Los errores de red, las interrupciones temporales del servidor y las respuestas ambiguas conservan el acceso guardado y permiten reintentar la consulta.
 
 Las selecciones pendientes se conservan en el navegador y se distinguen de las confirmadas por el servidor. No se anuncia un guardado o envío exitoso sin confirmación. Antes de enviar se muestra cuántas preguntas quedarán vacías; las vacías asignadas valen cero. El tiempo y el cierre los valida PostgreSQL, independientemente del reloj del dispositivo.
 
@@ -39,6 +47,8 @@ Si se permiten varios intentos, se exportan todos; no se decide automáticamente
 
 Migración aditiva: `supabase/migrations/20261124213410_online_forms_question_bank_attempts.sql`. Crea tablas y RPC propias; no migra ni modifica las tareas históricas. Antes de aplicar en un entorno, comprobar los contratos existentes `v2_question_bank`, `v2_groups` y `v2_group_students`. Aplicar la migración, refrescar la caché de PostgREST y construir/desplegar el frontend mediante el flujo protegido del repositorio. No basta con cambiar los archivos estáticos.
 
+Los grupos declarados requieren `20261126164641_online_forms_declared_groups.sql`. La gestión de configuraciones e intentos requiere después `20261201195954_online_forms_management.sql`, que añade las RPC de propietario `v2_online_form_update_settings`, `v2_online_form_delete_attempt` y `v2_online_form_delete`. Esta migración no modifica registros existentes. Sus pruebas se ejecutan sobre datos sintéticos aislados.
+
 Se conserva el flujo de revisión descrito en `GITHUB-PRODUCTION-PROTECTION.md`. Para revertir el frontend, volver al artefacto anterior; conservar las tablas nuevas y sus datos, sin borrar intentos.
 
 Pruebas:
@@ -60,4 +70,4 @@ La vista del alumno presenta una pregunta a la vez, con Anterior y Siguiente. El
 
 ## Grupos declarados y vista de evaluación
 
-Al crear un formulario sin grupo vinculado, el docente puede introducir hasta 20 etiquetas de grupo separadas por comas. El alumno debe seleccionar una de ellas junto con su nombre completo y matrícula; el servidor valida la lista y conserva la etiqueta en el intento, los resultados y Excel. Esta modalidad **no valida pertenencia al padrón** ni crea grupos académicos. Los formularios de grupo único mantienen la validación anterior. Un formulario publicado sin lista puede recibirla por primera vez sin alterar intentos previos (quedan sin grupo registrado); la lista ya publicada no puede reemplazarse. Se conserva la navegación Anterior/Siguiente con una pregunta visible, guardado confirmado y claves privadas con Solo calificación.
+Al crear un formulario sin grupo vinculado, el docente puede introducir hasta 20 etiquetas de grupo separadas por comas. El alumno debe seleccionar una de ellas junto con su nombre completo y matrícula; el servidor valida la lista y conserva la etiqueta en el intento, los resultados y Excel. Esta modalidad **no valida pertenencia al padrón** ni crea grupos académicos. Los formularios de grupo único mantienen la validación anterior. **Editar configuración** permite actualizar la lista publicada para futuros intentos; los anteriores conservan su grupo declarado o quedan sin grupo registrado si comenzaron antes de configurar la lista. Se conserva la navegación Anterior/Siguiente con una pregunta visible, guardado confirmado y claves privadas con Solo calificación.
