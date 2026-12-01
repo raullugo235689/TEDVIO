@@ -344,11 +344,11 @@ function AttendanceEditor({ groupId, date }: { groupId: string; date: string }) 
                         </div>
                       </div>
                       <div className="attendance-status-control group43-status-picker" role="group" aria-label={`Estado de ${student.full_name}`}>
-                        {statuses.map((status) => <button key={status.key} type="button" disabled={locked || busy} className={!withoutRecord && value.status === status.key ? `active ${status.key}` : ''} aria-pressed={!withoutRecord && value.status === status.key} title={status.label} onClick={() => { setDraft((current) => ({ ...current, [student.id]: { ...value, status: status.key } })); }}><b>{status.short}</b><span>{status.label}</span></button>)}
+                        {statuses.map((status) => <button key={status.key} type="button" disabled={locked || busy} className={!withoutRecord && value.status === status.key ? `active ${status.key}` : ''} aria-pressed={!withoutRecord && value.status === status.key} title={status.label} onClick={() => { setDraft((current) => ({ ...current, [student.id]: { ...(current[student.id] ?? value), status: status.key } })); }}><b>{status.short}</b><span>{status.label}</span></button>)}
                       </div>
                       <label className="group43-attendance-note-field">
                         <span>Observación</span>
-                        <textarea rows={2} aria-label={`Observación de ${student.full_name}`} className="attendance-note" disabled={locked || busy} value={value.note} onChange={(event) => { setDraft((current) => ({ ...current, [student.id]: { ...value, note: event.target.value } })); }} placeholder="Agregar una observación…" />
+                        <textarea rows={2} aria-label={`Observación de ${student.full_name}`} className="attendance-note" disabled={locked || busy} value={value.note} onChange={(event) => { const note = event.target.value; setDraft((current) => ({ ...current, [student.id]: { ...(current[student.id] ?? value), note } })); }} placeholder="Agregar una observación…" />
                       </label>
                     </article>
                   );

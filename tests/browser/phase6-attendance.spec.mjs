@@ -96,6 +96,35 @@ async function attendanceFixture(page) {
 
 const statusA = (page, label) => page.getByRole('group', { name: 'Estado de Alumno A' }).getByRole('button', { name: label, exact: true });
 
+test('asistencia conserva estado y observación en ediciones consecutivas antes de actualizar la vista', async ({ page }) => {
+  const state = await attendanceFixture(page);
+  await page.evaluate(() => {
+    const picker = document.querySelector('[aria-label="Estado de Alumno A"]');
+    const note = document.querySelector('[aria-label="Observación de Alumno A"]');
+    // Deliver both edits in the same task while the query-cache notification is pending.
+    picker.querySelector('button[title="Falta"]').click();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(note, 'Avisó al docente');
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(statusA(page, 'Falta')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Observación de Alumno A')).toHaveValue('Avisó al docente');
+
+  await page.evaluate(() => {
+    const picker = document.querySelector('[aria-label="Estado de Alumno A"]');
+    const note = document.querySelector('[aria-label="Observación de Alumno A"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(note, 'Llegó después de avisar');
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    picker.querySelector('button[title="Retardo"]').click();
+  });
+  await expect(statusA(page, 'Retardo')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Observación de Alumno A')).toHaveValue('Llegó después de avisar');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.locator('.attendance-work-status')).toContainText('Lista guardada');
+  const saved = state.records['list-2026-09-08'].find(row => row.student_id === 'a');
+  expect(saved.status).toBe('late');
+  expect(saved.observation).toBe('Llegó después de avisar');
+});
+
 test('asistencia conserva la captura al navegar, perder conexión y reintentar un guardado', async ({ page, context }) => {
   const state = await attendanceFixture(page);
   await expect(page.locator('.attendance-work-status')).toContainText('Lista por guardar');
