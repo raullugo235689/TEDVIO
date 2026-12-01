@@ -57,7 +57,8 @@ jobs:
     needs: static-cutover
     # Match the native dependencies supported by pinned Playwright 1.55.0.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Leave time for native dependency downloads before the complete browser audit.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
