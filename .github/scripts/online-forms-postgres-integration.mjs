@@ -42,6 +42,7 @@ before(async () => {
     '20261124213410_online_forms_question_bank_attempts.sql',
     '20261126164641_online_forms_declared_groups.sql',
     '20261201202038_online_forms_management.sql',
+    '20261202180000_online_form_validated_draw_plans.sql',
   ]) {
     await admin.query(readFileSync(new URL(`supabase/migrations/${file}`, root), 'utf8'));
   }
@@ -354,4 +355,46 @@ test('a form deletion waiting for a student start includes that newly committed 
   assert.equal(await attempt(initial.attempt.id), undefined);
   await removed(form);
   await assert.rejects(() => rpc(student, 'v2_online_form_state', [token]), error => error.code === '42501');
+});
+
+
+test('private validated draw plans allocate distinct variants atomically, preserve resume and fail closed', async t => {
+  const teacher=await actor(t), student=await actor(t,null), second=await actor(t,null);
+  const form=await ready(teacher,{time_limit_minutes:50,feedback_mode:'score_only'});
+  const items=(await admin.query('select id from public.v2_online_form_items where form_id=$1 order by position',[form.id])).rows.map(x=>x.id);
+  await admin.query('insert into tedvio_private.online_form_draw_plans(form_id,expected_count,max_common) values($1,2,0)',[form.id]);
+  await admin.query('insert into tedvio_private.online_form_draw_variants(form_id,variant_no,item_ids) values($1,1,$2),($1,2,$3)',[form.id,items.slice(0,2),items.slice(2,4)]);
+  for(const client of [student,teacher]) {
+    await assert.rejects(()=>client.query('select * from tedvio_private.online_form_draw_variants'),e=>e.code==='42501');
+  }
+  const token=randomUUID(),token2=randomUUID();
+  const {initial,concurrent}=await overlap(student,second,
+    ()=>start(student,form,'SMART-ONE',token),
+    ()=>start(second,form,'SMART-TWO',token2));
+  const next=successful(concurrent);
+  const firstRow=await attempt(initial.attempt.id),secondRow=await attempt(next.attempt.id);
+  assert.equal(firstRow.item_ids.length,2);
+  assert.equal(secondRow.item_ids.length,2);
+  assert.equal(new Set([...firstRow.item_ids,...secondRow.item_ids]).size,4);
+  assert.equal(Number(firstRow.max_score),2);
+  assert.equal(new Date(firstRow.expires_at).getTime()-new Date(firstRow.started_at).getTime(),3000000);
+  for(const a of [firstRow,secondRow]) assert.deepEqual(Object.keys(a.option_orders).sort(),[...a.item_ids].sort());
+  const resumed=await start(student,form,'SMART-ONE',token);
+  assert.equal(resumed.attempt.id,initial.attempt.id);
+  assert.deepEqual((await attempt(initial.attempt.id)).item_ids,firstRow.item_ids);
+  await assert.rejects(()=>start(student,form,'SMART-THREE'),/No hay una combinación disponible/);
+  assert.equal((await row('select count(*) n from public.v2_online_form_attempts where form_id=$1',[form.id])).n,'2');
+  await deleteForm(teacher,form);
+  assert.equal((await row('select count(*) n from tedvio_private.online_form_draw_plans where form_id=$1',[form.id])).n,'0');
+  assert.equal((await row('select count(*) n from tedvio_private.online_form_draw_variants where form_id=$1',[form.id])).n,'0');
+});
+
+test('stale or invalid draw plan cannot fall back to ordinary random selection',async t=>{
+  const teacher=await actor(t),student=await actor(t,null);
+  const form=await ready(teacher);
+  const item=(await row('select id from public.v2_online_form_items where form_id=$1 limit 1',[form.id])).id;
+  await admin.query('insert into tedvio_private.online_form_draw_plans(form_id,expected_count,max_common) values($1,2,0)',[form.id]);
+  await admin.query('insert into tedvio_private.online_form_draw_variants(form_id,variant_no,item_ids) values($1,1,$2)',[form.id,[item,item]]);
+  await assert.rejects(()=>start(student,form,'STALE'),/Las preguntas del plan no coinciden/);
+  assert.equal((await row('select count(*) n from public.v2_online_form_attempts where form_id=$1',[form.id])).n,'0');
 });
