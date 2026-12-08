@@ -38,3 +38,5 @@
 .cw-score-card{max-width:560px;text-align:center;margin-top:28px}.cw-score-card strong{display:block;margin:12px 0 4px;color:var(--brand);font-size:clamp(42px,8vw,64px);font-variant-numeric:tabular-nums}.cw-score-card p{margin:0 0 16px;color:var(--text-strong);font-weight:800}
 @media(max-width:760px){.cw-import{align-items:flex-start;flex-direction:column}.cw-clues-grid{grid-template-columns:1fr}.cw-student-header{align-items:flex-start;flex-direction:column}.cw-student-status{align-self:flex-start}.cw-submit-bar{align-items:flex-start;flex-direction:column}.cw-submit-bar .button{width:100%}.cw-grid{margin:0}.cw-activity-list article{align-items:flex-start;flex-direction:column}.cw-activity-list .button{width:100%}}
 @media(prefers-reduced-motion:reduce){.cw-grid-cell input{transition:none}}
+
+.cw-section-card{display:grid;gap:16px}.cw-section-heading h2{margin:0;color:var(--text-strong);font-size:18px}.cw-section-heading p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
