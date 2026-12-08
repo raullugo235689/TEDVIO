@@ -40,3 +40,19 @@
 @media(prefers-reduced-motion:reduce){.cw-grid-cell input{transition:none}}
 
 .cw-section-card{display:grid;gap:16px}.cw-section-heading h2{margin:0;color:var(--text-strong);font-size:18px}.cw-section-heading p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+
+.cw-section-card, .cw-table-wrap { min-width: 0; }
+.cw-attempt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cw-attempt-actions .cw-delete-attempt { color: var(--red); }
+.cw-correct-group { display: grid; gap: 6px; color: var(--text-strong); font-weight: 700; }
+.cw-correct-group select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
+@media (max-width: 760px) {
+  .cw-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cw-table, .cw-table tbody { display: block; }
+  .cw-table tr { display: grid; gap: 3px; margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+  .cw-table td { display: block; padding: 3px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .cw-table td[data-label] { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 6px; }
+  .cw-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 650; }
+  .cw-attempt-actions { padding-top: 8px; }
+  .cw-attempt-actions .button { min-height: 44px; }
+}
