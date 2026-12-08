@@ -3,7 +3,7 @@
 ## Flujo docente
 1. Iniciar sesión en TEDVIO.
 2. Abrir Evaluar → Crucigramas.
-3. Importar el archivo JSON privado de la actividad (35 conceptos).
+3. Importar el archivo JSON privado de la actividad (10 a 60 conceptos; la actividad de Farmacocinética contiene 39).
 4. Compartir el enlace generado con los grupos 5A y 5B.
 5. Consultar resultados por actividad desde la misma pantalla.
 

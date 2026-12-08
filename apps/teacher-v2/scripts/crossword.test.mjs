@@ -28,8 +28,12 @@ test('answer storage is inaccessible to browser roles', () => {
 
 test('only authenticated teachers can create activities and view results', () => {
   assert.match(sql, /if v_owner is null then raise exception 'Inicia sesión como docente\.'/);
-  assert.match(sql, /grant execute on function public\.v2_crossword_create\(jsonb\)/i);
-  assert.match(sql, /grant execute on function public\.v2_crossword_results\(uuid\)/i);
+  const grants = [...sql.matchAll(/grant execute on function\s+([\s\S]*?)\s+to\s+([^;]+);/gi)];
+  const create = grants.find(g => g[1].includes('public.v2_crossword_create(jsonb)'));
+  const results = grants.find(g => g[1].includes('public.v2_crossword_results(uuid)'));
+  assert.equal(create?.[2].trim(), 'authenticated');
+  assert.equal(results?.[2].trim(), 'authenticated');
+  assert.ok(!grants.some(g => /\banon\b/.test(g[2]) && /public\.v2_crossword_(create|results)\(/.test(g[1])));
 });
 
 test('the server scores submissions without returning the solution', () => {
@@ -48,4 +52,11 @@ test('progress is saved and can be resumed from the same browser', () => {
   assert.match(page, /v2_crossword_save/);
   assert.match(page, /v2_crossword_state/);
   assert.match(page, /localStorage\.setItem\(storageKey\(code\)/);
+});
+
+test('supports the 39-entry activity and validates intersections', () => {
+  assert.match(page, /candidate\.entries\.length < 10 \|\| candidate\.entries\.length > 60/);
+  assert.match(sql, /jsonb_array_length\(p_payload->'entries'\) not between 10 and 60/);
+  assert.match(sql, /CROSSWORD_CONFLICTING_INTERSECTION/);
+  assert.doesNotMatch(sql, /jsonb_object_length/);
 });

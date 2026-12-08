@@ -89,6 +89,10 @@ declare
   v_direction text;
   v_code text;
   v_activity_id uuid;
+  v_cells jsonb := '{}'::jsonb;
+  v_cell text;
+  v_letter text;
+  v_i integer;
 begin
   if v_owner is null then raise exception 'Inicia sesión como docente.' using errcode='42501'; end if;
   if char_length(v_title) not between 3 and 160 then raise exception 'El título de la actividad no es válido.'; end if;
@@ -98,13 +102,13 @@ begin
   if v_rows is null or v_cols is null or v_rows not between 5 and 60 or v_cols not between 5 and 60 then
     raise exception 'CROSSWORD_INVALID_GRID';
   end if;
-  if jsonb_typeof(p_payload->'entries') <> 'array' or jsonb_array_length(p_payload->'entries') <> 35 then
-    raise exception 'El crucigrama debe incluir exactamente 35 conceptos.';
+  if jsonb_typeof(p_payload->'entries') <> 'array' or jsonb_array_length(p_payload->'entries') not between 10 and 60 then
+    raise exception 'El crucigrama debe incluir entre 10 y 60 conceptos.';
   end if;
 
   for v_entry in select value from jsonb_array_elements(p_payload->'entries') loop
     v_id := btrim(coalesce(v_entry->>'id',''));
-    v_answer := upper(regexp_replace(coalesce(v_entry->>'answer',''), '[^A-Z0-9]', '', 'g'));
+    v_answer := regexp_replace(upper(coalesce(v_entry->>'answer','')), '[^A-Z0-9]', '', 'g');
     v_clue := btrim(coalesce(v_entry->>'clue',''));
     v_length := nullif(v_entry->>'length','')::integer;
     v_number := nullif(v_entry->>'number','')::integer;
@@ -117,13 +121,19 @@ begin
       or v_direction not in ('across','down')
       or char_length(v_answer) <> v_length
       or v_length < 2
-      or v_row < 0 or v_col < 0
+      or v_row < 0 or v_col < 0 or v_row >= v_rows or v_col >= v_cols
       or (v_direction = 'across' and v_col + v_length > v_cols)
       or (v_direction = 'down' and v_row + v_length > v_rows)
       or (v_answer_key ? v_id) then
       raise exception 'CROSSWORD_INVALID_ENTRY';
     end if;
 
+    for v_i in 0..v_length-1 loop
+      v_cell := (v_row + case when v_direction='down' then v_i else 0 end)::text || ',' || (v_col + case when v_direction='across' then v_i else 0 end)::text;
+      v_letter := substr(v_answer,v_i+1,1);
+      if v_cells ? v_cell and v_cells->>v_cell <> v_letter then raise exception 'CROSSWORD_CONFLICTING_INTERSECTION'; end if;
+      v_cells := v_cells || jsonb_build_object(v_cell,v_letter);
+    end loop;
     v_safe_entries := v_safe_entries || jsonb_build_array(jsonb_build_object(
       'id',v_id,'number',v_number,'direction',v_direction,'row',v_row,'col',v_col,
       'length',v_length,'clue',v_clue
@@ -131,7 +141,7 @@ begin
     v_answer_key := v_answer_key || jsonb_build_object(v_id, v_answer);
   end loop;
 
-  if jsonb_object_length(v_answer_key) <> 35 then raise exception 'CROSSWORD_INVALID_ANSWER_KEY'; end if;
+  if jsonb_array_length(v_safe_entries) <> jsonb_array_length(p_payload->'entries') then raise exception 'CROSSWORD_INVALID_ANSWER_KEY'; end if;
 
   loop
     v_code := upper(substr(encode(extensions.gen_random_bytes(8),'hex'),1,12));
@@ -200,7 +210,7 @@ begin
   insert into public.v2_crossword_attempts(
     activity_id, display_name, student_key, declared_group, token_hash, max_score
   ) values (
-    v_activity.id, v_name, lower(v_name), v_group, v_hash, jsonb_object_length(v_activity.answer_key)
+    v_activity.id, v_name, lower(v_name), v_group, v_hash, jsonb_array_length(v_activity.entries)
   ) returning * into v_attempt;
 
   return jsonb_build_object(
@@ -263,7 +273,7 @@ begin
     select nullif(e->>'length','')::integer into v_limit
     from jsonb_array_elements(v_activity.entries) e where e->>'id' = v_key;
     if v_limit is null or char_length(v_value) > v_limit then raise exception 'CROSSWORD_INVALID_ANSWERS'; end if;
-    v_clean := v_clean || jsonb_build_object(v_key, upper(regexp_replace(v_value,'[^A-Z0-9 ]','','g')));
+    v_clean := v_clean || jsonb_build_object(v_key, regexp_replace(upper(v_value),'[^A-Z0-9 ]','','g'));
   end loop;
 
   update public.v2_crossword_attempts
@@ -301,7 +311,7 @@ begin
       'max_score',v_attempt.max_score,'percentage',v_attempt.percentage,'submitted_at',v_attempt.submitted_at);
   end if;
   select * into v_activity from public.v2_crossword_activities a where a.id = v_attempt.activity_id;
-  v_max := jsonb_object_length(v_activity.answer_key);
+  v_max := jsonb_array_length(v_activity.entries);
 
   for v_entry in select value from jsonb_array_elements(v_activity.entries) loop
     v_id := v_entry->>'id';

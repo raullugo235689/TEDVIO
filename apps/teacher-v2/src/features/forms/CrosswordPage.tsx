@@ -51,7 +51,7 @@ function restoreGrid(entries: CrosswordEntry[], answers: Record<string, string> 
       const row = entry.row + (entry.direction === 'down' ? i : 0);
       const col = entry.col + (entry.direction === 'across' ? i : 0);
       const letter = word[i] || '';
-      if (letter) result[coord(row, col)] = letter.toUpperCase();
+      if (/^[A-Z0-9]$/i.test(letter)) result[coord(row, col)] = letter.toUpperCase();
     }
   }
   return result;
@@ -112,8 +112,8 @@ export function CrosswordPage() {
       const payload: unknown = JSON.parse(await file.text());
       if (!payload || typeof payload !== 'object') throw new Error('El archivo no contiene una actividad válida.');
       const candidate = payload as { version?: number; title?: string; grid?: { rows?: number; cols?: number }; entries?: unknown[] };
-      if (candidate.version !== 1 || !candidate.grid || !Array.isArray(candidate.entries) || candidate.entries.length !== 35) {
-        throw new Error('El archivo debe ser la versión 1 del crucigrama de Farmacocinética con sus 35 conceptos.');
+      if (candidate.version !== 1 || !candidate.grid || !Array.isArray(candidate.entries) || candidate.entries.length < 10 || candidate.entries.length > 60) {
+        throw new Error('Importa un crucigrama versión 1 de 10 a 60 conceptos.');
       }
       const { data, error: rpcError } = await supabase.rpc('v2_crossword_create', { p_payload: payload });
       if (rpcError) throw rpcError;
@@ -154,7 +154,7 @@ export function CrosswordPage() {
         <div className="cw-import">
           <div>
             <b>Farmacocinética · Regímenes posológicos</b>
-            <p>35 conceptos · Nombre completo · Grupo 5A o 5B · Un intento por nombre y grupo.</p>
+            <p>10 a 60 conceptos · Nombre completo · Grupo 5A o 5B · Un intento por nombre y grupo.</p>
             <label className="cw-file-label" htmlFor="cw-file">Archivo de actividad (.json)</label>
             <input ref={fileRef} id="cw-file" type="file" accept=".json,application/json" disabled={busy} onChange={event => void importActivity(event)} />
           </div>
@@ -204,6 +204,7 @@ function StudentCrossword({ code }: { code: string }) {
   const [notice, setNotice] = useState('');
   const [activeClue, setActiveClue] = useState<string | null>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const cells = useMemo(() => {
     const occupied = new Map<string, number>();
     const numbers = new Map<string, number>();
@@ -270,12 +271,16 @@ function StudentCrossword({ code }: { code: string }) {
   const saveCurrent = useCallback(async (currentToken: string, currentGrid: Record<string, string>) => {
     if (!activity) return;
     setSaving(true);
-    try {
+    const operation = saveQueue.current.catch(() => undefined).then(async () => {
       const { error: rpcError } = await supabase.rpc('v2_crossword_save', {
         p_token: currentToken,
         p_answers: answersFromGrid(activity.entries, currentGrid),
       });
       if (rpcError) throw rpcError;
+    });
+    saveQueue.current = operation;
+    try {
+      await operation;
       setNotice('Avance guardado.');
       setError('');
     } catch (caught) { setError(cleanError(caught)); throw caught; }
@@ -283,10 +288,10 @@ function StudentCrossword({ code }: { code: string }) {
   }, [activity]);
 
   useEffect(() => {
-    if (!token || !attempt || attempt.status !== 'in_progress' || !activity) return undefined;
+    if (!token || !attempt || attempt.status !== 'in_progress' || !activity || submitting) return undefined;
     const timer = window.setTimeout(() => { void saveCurrent(token, grid).catch(() => undefined); }, 700);
     return () => window.clearTimeout(timer);
-  }, [token, attempt, activity, grid, saveCurrent]);
+  }, [token, attempt, activity, grid, saveCurrent, submitting]);
 
   async function startAttempt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -382,7 +387,7 @@ function StudentCrossword({ code }: { code: string }) {
             if (!cells.occupied.has(key)) return <span className="cw-grid-blank" key={key} />;
             return <label className={activeCells.has(key) ? 'cw-grid-cell active' : 'cw-grid-cell'} key={key}>
               {cells.numbers.has(key) ? <small>{cells.numbers.get(key)}</small> : null}
-              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={`Fila ${row+1}, columna ${col+1}`} value={grid[key] || ''} maxLength={1} disabled={completed} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={event=>changeCell(key,event.target.value)} />
+              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={`Fila ${row+1}, columna ${col+1}`} value={grid[key] || ''} maxLength={1} disabled={completed || submitting} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={event=>changeCell(key,event.target.value)} />
             </label>;
           })}
         </div></div>
