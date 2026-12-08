@@ -83,6 +83,7 @@ declare
   v_answer text;
   v_clue text;
   v_length integer;
+  v_number integer;
   v_row integer;
   v_col integer;
   v_direction text;
@@ -106,11 +107,12 @@ begin
     v_answer := upper(regexp_replace(coalesce(v_entry->>'answer',''), '[^A-Z0-9]', '', 'g'));
     v_clue := btrim(coalesce(v_entry->>'clue',''));
     v_length := nullif(v_entry->>'length','')::integer;
+    v_number := nullif(v_entry->>'number','')::integer;
     v_row := nullif(v_entry->>'row','')::integer;
     v_col := nullif(v_entry->>'col','')::integer;
     v_direction := coalesce(v_entry->>'direction','');
 
-    if v_id = '' or v_answer = '' or v_clue = '' or v_length is null
+    if v_id = '' or v_answer = '' or v_clue = '' or v_length is null or v_number is null or v_number < 1
       or v_row is null or v_col is null
       or v_direction not in ('across','down')
       or char_length(v_answer) <> v_length
@@ -122,7 +124,10 @@ begin
       raise exception 'CROSSWORD_INVALID_ENTRY';
     end if;
 
-    v_safe_entries := v_safe_entries || jsonb_build_array(v_entry - 'answer');
+    v_safe_entries := v_safe_entries || jsonb_build_array(jsonb_build_object(
+      'id',v_id,'number',v_number,'direction',v_direction,'row',v_row,'col',v_col,
+      'length',v_length,'clue',v_clue
+    ));
     v_answer_key := v_answer_key || jsonb_build_object(v_id, v_answer);
   end loop;
 
