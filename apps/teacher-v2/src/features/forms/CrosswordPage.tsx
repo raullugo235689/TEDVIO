@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../../core/supabase';
 import { useAuth } from '../auth/AuthProvider';
 import { EmptyState, ErrorPanel, LoadingScreen, PageHeader, SectionCard } from '../../shared/components';
+import { ActionDialog } from '../../shared/ActionDialog';
 import './crossword.css';
 
 type Direction = 'across' | 'down';
@@ -29,11 +30,22 @@ type TeacherResult = {
   started_at: string; submitted_at: string | null;
 };
 
+type AttemptAction = {
+  kind: 'group' | 'delete';
+  activityId: string;
+  result: TeacherResult;
+};
+
 const storageKey = (code: string) => `tedvio:crossword:${code}:session:v1`;
 const coord = (row: number, col: number) => `${row}-${col}`;
 
+function errorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'message' in error) return String(error.message);
+  return String(error || '');
+}
+
 function cleanError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error || '');
+  const message = errorMessage(error);
   if (message.includes('CROSSWORD_DUPLICATE_STUDENT')) return 'Ya existe un intento para este nombre y grupo. Reanuda desde el navegador donde comenzaste.';
   if (message.includes('CROSSWORD_NOT_OPEN')) return 'Esta actividad no está disponible en este momento.';
   if (message.includes('CROSSWORD_ATTEMPT_NOT_FOUND')) return 'No encontramos tu intento guardado en este dispositivo.';
@@ -86,6 +98,10 @@ export function CrosswordPage() {
   const [notice, setNotice] = useState('');
   const [shareUrl, setShareUrl] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const [action, setAction] = useState<AttemptAction | null>(null);
+  const [targetGroup, setTargetGroup] = useState('');
+  const [actionError, setActionError] = useState('');
+  const actionPending = useRef(false);
 
   const loadActivities = useCallback(async () => {
     setLoading(true);
@@ -130,16 +146,71 @@ export function CrosswordPage() {
     }
   }
 
+  async function refreshResults(activityId: string) {
+    const { data, error: rpcError } = await supabase.rpc('v2_crossword_results', { p_activity_id: activityId });
+    if (rpcError) throw rpcError;
+    const rows: TeacherResult[] = Array.isArray(data) ? data : (data as { results?: TeacherResult[] } | null)?.results || [];
+    setResults(rows);
+    setActivities(current => current.map(activity => activity.id === activityId ? { ...activity, attempts: rows.length } : activity));
+  }
+
   async function loadResults(activityId: string) {
-    setSelected(activityId); setResults([]); setError(''); setBusy(true);
+    if (selected !== activityId) setResults([]);
+    setSelected(activityId); setError(''); setNotice(''); setBusy(true);
     try {
-      const { data, error: rpcError } = await supabase.rpc('v2_crossword_results', { p_activity_id: activityId });
-      if (rpcError) throw rpcError;
-      const rows = Array.isArray(data) ? data : (data as { results?: TeacherResult[] } | null)?.results || [];
-      setResults(rows as TeacherResult[]);
+      await refreshResults(activityId);
     } catch (caught) {
       setError(cleanError(caught));
     } finally { setBusy(false); }
+  }
+
+  function openAction(kind: AttemptAction['kind'], result: TeacherResult) {
+    setTargetGroup(result.declared_group);
+    setActionError('');
+    setError('');
+    setNotice('');
+    setAction({ kind, result, activityId: selected });
+  }
+
+  async function confirmAction() {
+    if (!action || actionPending.current) return;
+    const { kind, activityId, result } = action;
+    if (kind === 'group' && (targetGroup === result.declared_group || !['5A', '5B'].includes(targetGroup))) return;
+    actionPending.current = true;
+    setBusy(true);
+    setActionError('');
+    try {
+      const ids = { p_activity_id: activityId, p_attempt_id: result.id };
+      const response = kind === 'group'
+        ? await supabase.rpc('v2_crossword_set_attempt_group', { ...ids, p_group: targetGroup })
+        : await supabase.rpc('v2_crossword_delete_attempt', ids);
+      if (response.error) throw response.error;
+      if (kind === 'group') {
+        setResults(rows => rows.map(row => row.id === result.id ? { ...row, declared_group: targetGroup } : row));
+        setNotice(`Grupo de ${result.display_name} actualizado a ${targetGroup}.`);
+      } else {
+        setResults(rows => rows.filter(row => row.id !== result.id));
+        setActivities(rows => rows.map(activity => activity.id === activityId ? { ...activity, attempts: Math.max(0, activity.attempts - 1) } : activity));
+        setNotice(`Se eliminó el intento de ${result.display_name} del grupo ${result.declared_group}.`);
+      }
+      setAction(null);
+      try { await refreshResults(activityId); }
+      catch { setError('El cambio se guardó. Vuelve a abrir los resultados para actualizar la lista completa.'); }
+    } catch (caught) {
+      const message = errorMessage(caught);
+      if (message.includes('CROSSWORD_DUPLICATE_STUDENT')) {
+        setActionError(`Ya existe otro intento de este alumno en ${targetGroup}. Revisa ambos registros antes de cambiar el grupo.`);
+      } else if (message.includes('CROSSWORD_ATTEMPT_NOT_FOUND')) {
+        setAction(null);
+        setError('Este intento ya no está disponible. Vuelve a consultar los resultados.');
+        try { await refreshResults(activityId); } catch { /* The refresh button remains available. */ }
+      } else {
+        setActionError('No se pudo confirmar el cambio. Consulta los resultados antes de volver a intentarlo.');
+      }
+    } finally {
+      actionPending.current = false;
+      setBusy(false);
+    }
   }
 
   if (loading) return <LoadingScreen label="Preparando crucigramas…" />;
@@ -173,12 +244,45 @@ export function CrosswordPage() {
           </div>
         )}
         {selected ? <div className="cw-results">
-          <div className="cw-results-heading"><h3>Resultados</h3><button type="button" className="button ghost compact" onClick={() => { setSelected(''); setResults([]); }}>Cerrar</button></div>
-          {!results.length ? <p className="cw-muted">No hay intentos registrados en esta actividad.</p> : <div className="cw-table-wrap"><table className="cw-table"><thead><tr><th>Alumno</th><th>Grupo</th><th>Estado</th><th>Aciertos</th><th>Calificación</th><th>Entrega</th></tr></thead><tbody>
-            {results.map(result => <tr key={result.id}><td>{result.display_name}</td><td>{result.declared_group}</td><td>{result.status === 'submitted' ? 'Finalizado' : 'En proceso'}</td><td>{result.status === 'submitted' ? `${result.score ?? 0}/${result.max_score}` : '—'}</td><td>{result.percentage == null ? '—' : `${Number(result.percentage).toFixed(1)}%`}</td><td>{readableDate(result.submitted_at)}</td></tr>)}
+          <div className="cw-results-heading"><h3>Resultados</h3><button type="button" className="button ghost compact" disabled={busy} onClick={() => { setSelected(''); setResults([]); }}>Cerrar</button></div>
+          {!results.length ? <p className="cw-muted">{busy ? 'Consultando intentos…' : 'No hay intentos registrados en esta actividad.'}</p> : <div className="cw-table-wrap"><table className="cw-table"><thead><tr><th>Alumno</th><th>Grupo</th><th>Estado</th><th>Aciertos</th><th>Calificación</th><th>Entrega</th><th>Acciones</th></tr></thead><tbody>
+            {results.map(result => (
+              <tr key={result.id}>
+                <td data-label="Alumno">{result.display_name}</td>
+                <td data-label="Grupo">{result.declared_group}</td>
+                <td data-label="Estado">{result.status === 'submitted' ? 'Finalizado' : 'En proceso'}</td>
+                <td data-label="Aciertos">{result.status === 'submitted' ? `${result.score ?? 0}/${result.max_score}` : '—'}</td>
+                <td data-label="Calificación">{result.percentage == null ? '—' : `${Number(result.percentage).toFixed(1)}%`}</td>
+                <td data-label="Entrega">{readableDate(result.submitted_at)}</td>
+                <td><div className="cw-attempt-actions">
+                  <button type="button" className="button secondary compact" disabled={busy} aria-label={`Cambiar grupo de ${result.display_name}, ${result.declared_group}`} onClick={() => openAction('group', result)}>Cambiar grupo</button>
+                  <button type="button" className="button ghost compact cw-delete-attempt" disabled={busy} aria-label={`Eliminar intento de ${result.display_name}, ${result.declared_group}`} onClick={() => openAction('delete', result)}>Eliminar intento</button>
+                </div></td>
+              </tr>
+            ))}
           </tbody></table></div>}
         </div> : null}
       </SectionCard>
+      {action ? (
+        <ActionDialog
+          eyebrow="TEDVIO · Crucigramas"
+          title={action.kind === 'group' ? 'Cambiar grupo' : '¿Eliminar este intento?'}
+          detail={action.kind === 'group'
+            ? `${action.result.display_name} está en el grupo ${action.result.declared_group}.`
+            : `Se eliminará de forma permanente el intento de ${action.result.display_name} del grupo ${action.result.declared_group}, con sus respuestas y calificación. El alumno podrá comenzar de nuevo.`}
+          confirmLabel={action.kind === 'group' ? 'Guardar grupo' : 'Eliminar intento'}
+          danger={action.kind === 'delete'} busy={busy} error={actionError}
+          confirmDisabled={action.kind === 'group' && targetGroup === action.result.declared_group}
+          onConfirm={() => void confirmAction()} onDismiss={() => setAction(null)}>
+          {action.kind === 'group' ? (
+            <label className="cw-correct-group">Grupo correcto
+              <select value={targetGroup} disabled={busy} onChange={event => { setTargetGroup(event.target.value); setActionError(''); }}>
+                <option value="5A">5A</option><option value="5B">5B</option>
+              </select>
+            </label>
+          ) : null}
+        </ActionDialog>
+      ) : null}
       <p className="cw-footnote">Los nombres y grupos son declarados por el alumno; no sustituyen una validación de identidad o matrícula contra el padrón institucional.</p>
     </div>
   );
@@ -195,6 +299,7 @@ function StudentCrossword({ code }: { code: string }) {
   const [name, setName] = useState('');
   const [group, setGroup] = useState('');
   const [token, setToken] = useState('');
+  const currentTokenRef = useRef('');
   const [grid, setGrid] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -230,6 +335,21 @@ function StudentCrossword({ code }: { code: string }) {
   const across = useMemo(() => (activity?.entries || []).filter(entry => entry.direction === 'across').sort((a,b)=>a.number-b.number), [activity]);
   const down = useMemo(() => (activity?.entries || []).filter(entry => entry.direction === 'down').sort((a,b)=>a.number-b.number), [activity]);
 
+  const returnToRegistration = useCallback((expiredToken: string) => {
+    if (currentTokenRef.current !== expiredToken) return;
+    currentTokenRef.current = '';
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey(code)) || 'null') as { token?: string } | null;
+      if (saved?.token === expiredToken) localStorage.removeItem(storageKey(code));
+    } catch { /* The in-memory token is also cleared. */ }
+    setToken('');
+    setAttempt(null);
+    setGrid({});
+    setActiveClue(null);
+    setNotice('');
+    setError('El intento anterior ya no está disponible. Verifica tu nombre y grupo para comenzar uno nuevo.');
+  }, [code]);
+
   const refreshAttempt = useCallback(async (currentToken: string) => {
     const { data, error: rpcError } = await supabase.rpc('v2_crossword_state', { p_token: currentToken });
     if (rpcError) throw rpcError;
@@ -256,8 +376,14 @@ function StudentCrossword({ code }: { code: string }) {
           if (raw) {
             const stored = JSON.parse(raw) as { token?: string; name?: string; group?: string };
             if (stored.token && /^[a-f\d-]{36}$/i.test(stored.token)) {
+              currentTokenRef.current = stored.token;
               setToken(stored.token); setName(stored.name || ''); setGroup(stored.group || '');
-              await refreshAttempt(stored.token);
+              try {
+                await refreshAttempt(stored.token);
+              } catch (caught) {
+                if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(stored.token);
+                else if (alive) setError(cleanError(caught));
+              }
             }
           }
         } catch { /* El alumno puede comenzar un intento nuevo si no existe un acceso recuperable. */ }
@@ -266,7 +392,7 @@ function StudentCrossword({ code }: { code: string }) {
       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, [code, refreshAttempt]);
+  }, [code, refreshAttempt, returnToRegistration]);
 
   const saveCurrent = useCallback(async (currentToken: string, currentGrid: Record<string, string>) => {
     if (!activity) return;
@@ -283,9 +409,13 @@ function StudentCrossword({ code }: { code: string }) {
       await operation;
       setNotice('Avance guardado.');
       setError('');
-    } catch (caught) { setError(cleanError(caught)); throw caught; }
+    } catch (caught) {
+      if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(currentToken);
+      else setError(cleanError(caught));
+      throw caught;
+    }
     finally { setSaving(false); }
-  }, [activity]);
+  }, [activity, returnToRegistration]);
 
   useEffect(() => {
     if (!token || !attempt || attempt.status !== 'in_progress' || !activity || submitting) return undefined;
@@ -303,6 +433,7 @@ function StudentCrossword({ code }: { code: string }) {
       setStarting(false); return;
     }
     const newToken = token || crypto.randomUUID();
+    currentTokenRef.current = newToken;
     setToken(newToken);
     try {
       try { localStorage.setItem(storageKey(code), JSON.stringify({ token: newToken, name: normalizedName, group: currentGroup })); } catch { /* La sesión sigue funcionando mientras esta pestaña permanezca abierta. */ }
@@ -340,8 +471,10 @@ function StudentCrossword({ code }: { code: string }) {
       const result = data as CrosswordAttempt;
       setAttempt(current => ({ ...(current || attempt), ...result, status: 'submitted' }));
       setNotice('Entrega registrada. La clave de respuestas no se muestra en la actividad del alumno.');
-    } catch (caught) { setError(cleanError(caught)); }
-    finally { setSubmitting(false); }
+    } catch (caught) {
+      if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(token);
+      else setError(cleanError(caught));
+    } finally { setSubmitting(false); }
   }
 
   if (loading) return <LoadingScreen label="Abriendo crucigrama…" />;
