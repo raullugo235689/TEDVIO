@@ -129,7 +129,7 @@ begin
   if jsonb_object_length(v_answer_key) <> 35 then raise exception 'CROSSWORD_INVALID_ANSWER_KEY'; end if;
 
   loop
-    v_code := upper(substr(encode(extensions.gen_random_bytes(6),'hex'),1,8));
+    v_code := upper(substr(encode(extensions.gen_random_bytes(8),'hex'),1,12));
     exit when not exists (select 1 from public.v2_crossword_activities a where a.code = v_code);
   end loop;
 
@@ -172,11 +172,15 @@ begin
   if v_attempt.id is not null then
     if v_attempt.activity_id <> v_activity.id then raise exception 'CROSSWORD_TOKEN_MISMATCH' using errcode='42501'; end if;
     return jsonb_build_object(
-      'attempt', jsonb_build_object('id',v_attempt.id,'status',v_attempt.status,'answers',v_attempt.answers,
+      'attempt', jsonb_build_object('id',v_attempt.id,'display_name',v_attempt.display_name,'declared_group',v_attempt.declared_group,'status',v_attempt.status,'answers',v_attempt.answers,
         'score',v_attempt.score,'max_score',v_attempt.max_score,'percentage',v_attempt.percentage,
         'submitted_at',v_attempt.submitted_at),
       'activity', tedvio_private.crossword_public_activity(v_activity.code)
     );
+  end if;
+
+  if (select count(*) from public.v2_crossword_attempts a where a.activity_id = v_activity.id) >= 500 then
+    raise exception 'La actividad alcanzó el límite de intentos registrados.';
   end if;
 
   if exists (
@@ -195,7 +199,7 @@ begin
   ) returning * into v_attempt;
 
   return jsonb_build_object(
-    'attempt', jsonb_build_object('id',v_attempt.id,'status',v_attempt.status,'answers',v_attempt.answers,
+    'attempt', jsonb_build_object('id',v_attempt.id,'display_name',v_attempt.display_name,'declared_group',v_attempt.declared_group,'status',v_attempt.status,'answers',v_attempt.answers,
       'score',v_attempt.score,'max_score',v_attempt.max_score,'percentage',v_attempt.percentage,
       'submitted_at',v_attempt.submitted_at),
     'activity', tedvio_private.crossword_public_activity(v_activity.code)
@@ -220,7 +224,7 @@ begin
   if v_attempt.id is null then raise exception 'CROSSWORD_ATTEMPT_NOT_FOUND'; end if;
   select * into v_activity from public.v2_crossword_activities a where a.id = v_attempt.activity_id;
   return jsonb_build_object(
-    'attempt', jsonb_build_object('id',v_attempt.id,'status',v_attempt.status,'answers',v_attempt.answers,
+    'attempt', jsonb_build_object('id',v_attempt.id,'display_name',v_attempt.display_name,'declared_group',v_attempt.declared_group,'status',v_attempt.status,'answers',v_attempt.answers,
       'score',v_attempt.score,'max_score',v_attempt.max_score,'percentage',v_attempt.percentage,
       'submitted_at',v_attempt.submitted_at),
     'activity', tedvio_private.crossword_public_activity(v_activity.code)
