@@ -29,8 +29,8 @@ type TeacherResult = {
   started_at: string; submitted_at: string | null;
 };
 
-const storageKey = (code: string) => \`tedvio:crossword:\${code}:session:v1\`;
-const coord = (row: number, col: number) => \`\${row}-\${col}\`;
+const storageKey = (code: string) => `tedvio:crossword:${code}:session:v1`;
+const coord = (row: number, col: number) => `${row}-${col}`;
 
 function cleanError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error || '');
@@ -118,9 +118,9 @@ export function CrosswordPage() {
       const { data, error: rpcError } = await supabase.rpc('v2_crossword_create', { p_payload: payload });
       if (rpcError) throw rpcError;
       const created = data as { id: string; code: string; title: string };
-      const url = \`\${window.location.origin}/teacher-v2/#/crossword/\${created.code}\`;
+      const url = `${window.location.origin}/teacher-v2/#/crossword/${created.code}`;
       setShareUrl(url);
-      setNotice(\`Actividad publicada: \${created.title}. Ya puedes compartir el enlace con 5A y 5B.\`);
+      setNotice(`Actividad publicada: ${created.title}. Ya puedes compartir el enlace con 5A y 5B.`);
       if (fileRef.current) fileRef.current.value = '';
       await loadActivities();
     } catch (caught) {
@@ -175,7 +175,7 @@ export function CrosswordPage() {
         {selected ? <div className="cw-results">
           <div className="cw-results-heading"><h3>Resultados</h3><button type="button" className="button ghost compact" onClick={() => { setSelected(''); setResults([]); }}>Cerrar</button></div>
           {!results.length ? <p className="cw-muted">No hay intentos registrados en esta actividad.</p> : <div className="cw-table-wrap"><table className="cw-table"><thead><tr><th>Alumno</th><th>Grupo</th><th>Estado</th><th>Aciertos</th><th>Calificación</th><th>Entrega</th></tr></thead><tbody>
-            {results.map(result => <tr key={result.id}><td>{result.display_name}</td><td>{result.declared_group}</td><td>{result.status === 'submitted' ? 'Finalizado' : 'En proceso'}</td><td>{result.status === 'submitted' ? \`\${result.score ?? 0}/\${result.max_score}\` : '—'}</td><td>{result.percentage == null ? '—' : \`\${Number(result.percentage).toFixed(1)}%\`}</td><td>{readableDate(result.submitted_at)}</td></tr>)}
+            {results.map(result => <tr key={result.id}><td>{result.display_name}</td><td>{result.declared_group}</td><td>{result.status === 'submitted' ? 'Finalizado' : 'En proceso'}</td><td>{result.status === 'submitted' ? `${result.score ?? 0}/${result.max_score}` : '—'}</td><td>{result.percentage == null ? '—' : `${Number(result.percentage).toFixed(1)}%`}</td><td>{readableDate(result.submitted_at)}</td></tr>)}
           </tbody></table></div>}
         </div> : null}
       </SectionCard>
@@ -376,13 +376,13 @@ function StudentCrossword({ code }: { code: string }) {
     </section> : <>
       <section className="cw-student-card">
         <div className="cw-board-heading"><div><b>Cuadrícula</b><small>Escribe una letra en cada casilla. Las casillas compartidas se actualizan en ambas palabras.</small></div><span>{Object.values(grid).filter(Boolean).length} letras</span></div>
-        <div className="cw-grid-scroll"><div className="cw-grid" style={{ gridTemplateColumns: \`repeat(\${activity.cols}, 25px)\` }}>
+        <div className="cw-grid-scroll"><div className="cw-grid" style={{ gridTemplateColumns: `repeat(${activity.cols}, 25px)` }}>
           {Array.from({ length: activity.rows * activity.cols }, (_, index) => {
             const row = Math.floor(index / activity.cols); const col = index % activity.cols; const key = coord(row,col);
             if (!cells.occupied.has(key)) return <span className="cw-grid-blank" key={key} />;
             return <label className={activeCells.has(key) ? 'cw-grid-cell active' : 'cw-grid-cell'} key={key}>
               {cells.numbers.has(key) ? <small>{cells.numbers.get(key)}</small> : null}
-              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={\`Fila \${row+1}, columna \${col+1}\`} value={grid[key] || ''} maxLength={1} disabled={completed} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={event=>changeCell(key,event.target.value)} />
+              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={`Fila ${row+1}, columna ${col+1}`} value={grid[key] || ''} maxLength={1} disabled={completed} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={event=>changeCell(key,event.target.value)} />
             </label>;
           })}
         </div></div>
