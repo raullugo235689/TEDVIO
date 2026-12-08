@@ -16,6 +16,7 @@ type CrosswordActivity = {
 };
 type CrosswordAttempt = {
   id: string; status: 'in_progress' | 'submitted'; answers: Record<string, string>;
+  display_name?: string; declared_group?: string;
   score?: number | null; max_score?: number; percentage?: number | null;
   submitted_at?: string | null;
 };
@@ -217,6 +218,14 @@ function StudentCrossword({ code }: { code: string }) {
     }
     return { occupied, numbers };
   }, [activity]);
+  const activeCells = useMemo(() => {
+    const entry = activity?.entries.find(item => item.id === activeClue);
+    if (!entry) return new Set<string>();
+    return new Set(Array.from({ length: entry.length }, (_, i) => coord(
+      entry.row + (entry.direction === 'down' ? i : 0),
+      entry.col + (entry.direction === 'across' ? i : 0),
+    )));
+  }, [activity, activeClue]);
   const across = useMemo(() => (activity?.entries || []).filter(entry => entry.direction === 'across').sort((a,b)=>a.number-b.number), [activity]);
   const down = useMemo(() => (activity?.entries || []).filter(entry => entry.direction === 'down').sort((a,b)=>a.number-b.number), [activity]);
 
@@ -226,6 +235,8 @@ function StudentCrossword({ code }: { code: string }) {
     const state = data as { attempt: CrosswordAttempt; activity: CrosswordActivity };
     setActivity(state.activity);
     setAttempt(state.attempt);
+    setName(state.attempt.display_name || '');
+    setGroup(state.attempt.declared_group || '');
     setGrid(restoreGrid(state.activity.entries, state.attempt.answers || {}));
   }, []);
 
@@ -273,8 +284,6 @@ function StudentCrossword({ code }: { code: string }) {
 
   useEffect(() => {
     if (!token || !attempt || attempt.status !== 'in_progress' || !activity) return undefined;
-    const hasLetters = Object.values(grid).some(Boolean);
-    if (!hasLetters) return undefined;
     const timer = window.setTimeout(() => { void saveCurrent(token, grid).catch(() => undefined); }, 700);
     return () => window.clearTimeout(timer);
   }, [token, attempt, activity, grid, saveCurrent]);
@@ -291,13 +300,14 @@ function StudentCrossword({ code }: { code: string }) {
     const newToken = token || crypto.randomUUID();
     setToken(newToken);
     try {
-      localStorage.setItem(storageKey(code), JSON.stringify({ token: newToken, name: normalizedName, group: currentGroup }));
+      try { localStorage.setItem(storageKey(code), JSON.stringify({ token: newToken, name: normalizedName, group: currentGroup })); } catch { /* La sesión sigue funcionando mientras esta pestaña permanezca abierta. */ }
       const { data, error: rpcError } = await supabase.rpc('v2_crossword_start', {
         p_code: code, p_name: normalizedName, p_group: currentGroup, p_token: newToken,
       });
       if (rpcError) throw rpcError;
       const state = data as { attempt: CrosswordAttempt; activity: CrosswordActivity };
       setActivity(state.activity); setAttempt(state.attempt);
+      setName(state.attempt.display_name || normalizedName); setGroup(state.attempt.declared_group || currentGroup);
       setGrid(restoreGrid(state.activity.entries, state.attempt.answers || {}));
       setNotice('Tu intento quedó registrado. Puedes continuar cuando quieras desde este dispositivo.');
     } catch (caught) { setError(cleanError(caught)); }
@@ -370,9 +380,9 @@ function StudentCrossword({ code }: { code: string }) {
           {Array.from({ length: activity.rows * activity.cols }, (_, index) => {
             const row = Math.floor(index / activity.cols); const col = index % activity.cols; const key = coord(row,col);
             if (!cells.occupied.has(key)) return <span className="cw-grid-blank" key={key} />;
-            return <label className={activeClue && (activity.entries.find(entry=>entry.id===activeClue) && (()=>{const entry=activity.entries.find(item=>item.id===activeClue)!;return Array.from({length:entry.length},(_,i)=>coord(entry.row+(entry.direction==='down'?i:0),entry.col+(entry.direction==='across'?i:0))).includes(key)})()) ? 'cw-grid-cell active' : 'cw-grid-cell'} key={key}>
+            return <label className={activeCells.has(key) ? 'cw-grid-cell active' : 'cw-grid-cell'} key={key}>
               {cells.numbers.has(key) ? <small>{cells.numbers.get(key)}</small> : null}
-              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={\`Fila \${row+1}, columna \${col+1}\`} value={grid[key] || ''} maxLength={1} disabled={completed} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onFocus={()=>setActiveClue(null)} onChange={event=>changeCell(key,event.target.value)} />
+              <input ref={element=>{inputRefs.current[key]=element;}} aria-label={\`Fila \${row+1}, columna \${col+1}\`} value={grid[key] || ''} maxLength={1} disabled={completed} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={event=>changeCell(key,event.target.value)} />
             </label>;
           })}
         </div></div>
