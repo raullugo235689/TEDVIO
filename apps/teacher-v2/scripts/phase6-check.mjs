@@ -62,8 +62,8 @@ must(!/OPENAI|AI_GATEWAY|gpt-/i.test(`${main}\n${boundary}\n${swRegister}\n${log
 must(version.version === '2026.08.28.76' && version.revision === '76.2-quality-core' && version.audit === 'academic-periods', 'version.json conserva la compatibilidad académica v76');
 must(version.product_version === '2.0.0' && version.product_revision === 'phase6-production-cutover' && version.product_channel === 'production' && version.canonical_path === '/teacher', 'version.json registra el corte del producto 2.0');
 must(workflow.includes('project: [desktop-chromium, iphone-webkit]') &&
-  workflow.includes('playwright install --with-deps webkit') &&
-  workflow.includes('playwright install --with-deps chromium') &&
+  workflow.includes('image: mcr.microsoft.com/playwright:v1.55.0-noble@sha256:') &&
+  workflow.includes('@playwright/test@1.55.0') &&
   workflow.includes('--config=tests/browser/phase6-playwright.config.mjs --project=${{ matrix.project }}') &&
   browserConfig.includes("'phase6-cutover.spec.mjs'"),
   'CI prueba el corte en Chromium y WebKit');

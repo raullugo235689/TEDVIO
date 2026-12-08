@@ -55,9 +55,10 @@ jobs:
           retention-days: 7
   browser-cutover:
     needs: static-cutover
-    # Match the native dependencies supported by pinned Playwright 1.55.0.
     runs-on: ubuntu-24.04
-    # Leave time for native dependency downloads before the complete browser audit.
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble@sha256:b27e719ecbfef153e13fd24e8341736733bf2658b229677eb21ff57ff5d7fb29
+      options: --ipc=host
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -88,7 +89,6 @@ jobs:
         run: |
           npm init -y >/dev/null 2>&1
           npm install --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.55.0
-          if [ '${{ matrix.project }}' = 'iphone-webkit' ]; then npx playwright install --with-deps webkit; else npx playwright install --with-deps chromium; fi
       - name: Full canonical, mobile and rollback browser audit
         run: |
           npx playwright test --config=tests/browser/phase6-playwright.config.mjs --project=${{ matrix.project }}
