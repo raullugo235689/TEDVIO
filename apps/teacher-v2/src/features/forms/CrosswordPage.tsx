@@ -145,10 +145,11 @@ export function CrosswordPage() {
 
   return (
     <div className="view-stack crossword-teacher">
-      <PageHeader eyebrow="TEDVIO · EVALUACIÓN ACTIVA" title="Crucigramas" description="Actividades interactivas con registro individual, guardado de avances y calificación automática." />
+      <PageHeader eyebrow="TEDVIO · EVALUACIÓN ACTIVA" title="Crucigramas" detail="Actividades interactivas con registro individual, guardado de avances y calificación automática." />
       {error ? <ErrorPanel title="No se pudo completar la operación" detail={error} /> : null}
       {notice ? <div className="cw-notice" role="status">{notice}</div> : null}
-      <SectionCard title="Publicar crucigrama" description="Importa el archivo de actividad. La clave se envía directamente al servidor y no se incorpora al material que recibe el alumno.">
+      <SectionCard className="cw-section-card">
+        <div className="cw-section-heading"><h2>Publicar crucigrama</h2><p>Importa el archivo de actividad. La clave se envía directamente al servidor y no se incorpora al material que recibe el alumno.</p></div>
         <div className="cw-import">
           <div>
             <b>Farmacocinética · Regímenes posológicos</b>
@@ -160,7 +161,8 @@ export function CrosswordPage() {
         </div>
         {shareUrl ? <div className="cw-share"><span>Enlace para los alumnos</span><a href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a><button type="button" className="button secondary compact" onClick={() => void navigator.clipboard?.writeText(shareUrl)}>Copiar enlace</button></div> : null}
       </SectionCard>
-      <SectionCard title="Actividades publicadas" description="Consulta los intentos registrados y sus resultados.">
+      <SectionCard className="cw-section-card">
+        <div className="cw-section-heading"><h2>Actividades publicadas</h2><p>Consulta los intentos registrados y sus resultados.</p></div>
         {!activities.length ? <EmptyState icon="exam" title="Todavía no hay crucigramas" detail="Importa el archivo de actividad para publicar el primero." /> : (
           <div className="cw-activity-list">
             {activities.map(activity => <article key={activity.id} className={selected === activity.id ? 'selected' : ''}>
