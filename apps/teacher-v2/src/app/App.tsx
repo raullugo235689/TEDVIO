@@ -60,6 +60,8 @@ const JointAttendancePage = lazy(() => import('../features/attendance/JointAtten
 const AttendanceJoinPage = lazy(() => import('../features/attendance/AttendanceJoinPage').then(module => ({ default: module.AttendanceJoinPage })));
 const OnlineFormsPage = lazy(() => import('../features/forms/OnlineFormsPage').then(module => ({ default: module.OnlineFormsPage })));
 const RespondFormPage = lazy(() => import('../features/forms/RespondFormPage').then(module => ({ default: module.RespondFormPage })));
+const CrosswordPage = lazy(() => import('../features/forms/CrosswordPage').then(module => ({ default: module.CrosswordPage })));
+const RespondCrosswordPage = lazy(() => import('../features/forms/CrosswordPage').then(module => ({ default: module.RespondCrosswordPage })));
 
 function ProtectedShell() {
   const auth = useAuth();
@@ -86,6 +88,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/form/:code" element={tool(<RespondFormPage />, 'Abriendo formulario…')} />
+      <Route path="/crossword/:code" element={tool(<RespondCrosswordPage />, 'Abriendo crucigrama…')} />
       <Route path="/attendance-join" element={tool(<AttendanceJoinPage />, 'Abriendo registro de asistencia…')} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedShell />}>
@@ -108,6 +111,7 @@ export function App() {
         <Route path="forms" element={tool(<OnlineFormsPage />, 'Abriendo formularios…')} />
         <Route path="forms/new" element={tool(<OnlineFormsPage create />, 'Preparando formulario…')} />
         <Route path="forms/:formId" element={tool(<OnlineFormsPage />, 'Abriendo formulario…')} />
+        <Route path="crosswords" element={tool(<CrosswordPage />, 'Abriendo crucigramas…')} />
         <Route path="exams" element={tool(<ExamsPage />, 'Abriendo Evaluaciones…')} />
         <Route path="exams/new" element={tool(<ExamsPage create />, 'Preparando la evaluación…')} />
         <Route path="exams/:examId/print" element={tool(<ExamPrintPage />, 'Preparando cuadernillo…')} />
