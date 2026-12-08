@@ -201,7 +201,6 @@ function StudentCrossword({ code }: { code: string }) {
   const [notice, setNotice] = useState('');
   const [activeClue, setActiveClue] = useState<string | null>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const savedAnswers = useMemo(() => answersFromGrid(activity?.entries || [], grid), [activity, grid]);
   const cells = useMemo(() => {
     const occupied = new Map<string, number>();
     const numbers = new Map<string, number>();
