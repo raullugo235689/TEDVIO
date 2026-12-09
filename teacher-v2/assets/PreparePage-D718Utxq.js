@@ -1,1 +1,0 @@
-import{ProductWorkspacePage as e}from"./ProductWorkspacePage-DnlJrR2-.js";import{l as t}from"./query-BhKHjmDb.js";var n=t();function r(){return(0,n.jsx)(e,{kind:`library`})}export{r as PreparePage};
