@@ -85,3 +85,7 @@ createRoot(root).render(
 import './styles/joint-attendance.css';
 
 import './styles/product-navigation.css';
+
+import './styles/appearance-workspace.css';
+import './styles/appearance-dashboard.css';
+import './styles/appearance-login.css';

@@ -1,0 +1,1100 @@
+/* Presentation only. Scope deliberately excludes student responses and print. */
+@media screen {
+  .teacher42-shell .teacher42-dashboard {
+    gap: 26px;
+    max-width: 1440px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 260px);
+    align-items: center;
+    gap: 38px;
+    padding: 6px 0 30px;
+    overflow: visible;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-hero::after {
+    content: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header {
+    gap: 22px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header .eyebrow {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .11em;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header h1 {
+    margin: 22px 0 13px;
+    max-width: 26ch;
+    color: var(--text-strong);
+    font-size: clamp(30px, 3.1vw, 43px);
+    font-weight: 690;
+    letter-spacing: -.045em;
+    line-height: 1.15;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-greeting {
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 19px;
+    font-weight: 450;
+    letter-spacing: -.015em;
+    line-height: 1.45;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header p {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions {
+    gap: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .button.primary {
+    min-height: 46px;
+    padding-inline: 19px;
+    border-color: var(--brand);
+    background: var(--brand);
+    box-shadow: none;
+    color: #fff;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .button.primary:hover {
+    border-color: var(--brand-strong);
+    background: var(--brand-strong);
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .button.secondary {
+    min-height: 46px;
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .button.secondary:hover {
+    background: var(--surface-soft);
+    border-color: var(--border-strong);
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda {
+    align-self: center;
+    gap: 13px;
+    min-width: 0;
+    padding: 25px 0 25px 28px;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-label {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .09em;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-label svg {
+    color: var(--brand);
+    width: 18px;
+    height: 18px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda strong {
+    color: var(--text-strong);
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -.03em;
+    line-height: 1.3;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda a {
+    min-height: 44px;
+    margin-top: 0;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda a:hover {
+    color: var(--brand-strong);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a {
+    --tile-color: var(--brand);
+    align-items: center;
+    gap: 12px;
+    min-height: 86px;
+    padding: 18px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: none;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a::before {
+    content: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a:first-child {
+    --tile-color: var(--green);
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a:hover {
+    transform: none;
+    border-color: var(--tile-color);
+    background: var(--surface-soft);
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a > svg:first-child {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--tile-color) 8%, var(--surface));
+    color: var(--tile-color);
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a > svg:last-child {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a span {
+    gap: 5px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a small {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 450;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 6px 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    align-items: start;
+    gap: 10px;
+    padding: 17px 21px;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card:last-child {
+    border-right: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-icon {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1;
+    width: 24px;
+    height: 24px;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .teacher42-shell .teacher42-dashboard .tone-green .metric-icon {
+    color: var(--green);
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .tone-amber .metric-icon {
+    color: var(--amber);
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .tone-red .metric-icon {
+    color: var(--red);
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .tone-violet .metric-icon {
+    color: var(--violet);
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card > div:last-child {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 9px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card span {
+    min-height: 28px;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .055em;
+    line-height: 1.45;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card b {
+    font-size: 32px;
+    font-weight: 650;
+    letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card small {
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-columns {
+    grid-template-columns: minmax(0, 1fr) 296px;
+    gap: 30px;
+    align-items: start;
+    margin-top: 8px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-groups-section {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading {
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading .eyebrow {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: .09em;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading h2 {
+    margin: 7px 0 6px;
+    color: var(--text-strong);
+    font-size: 24px;
+    font-weight: 650;
+    letter-spacing: -.035em;
+    line-height: 1.25;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading > .button {
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action {
+    gap: 12px;
+    margin-bottom: 22px;
+    padding: 15px 16px;
+    border: 1px solid color-mix(in srgb, var(--green) 18%, var(--border));
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--green) 4%, var(--surface));
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action > svg {
+    color: var(--green);
+    width: 19px;
+    height: 19px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action b {
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action p {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action .button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    padding: 0;
+    margin-bottom: 24px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters > label {
+    gap: 7px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters input,
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters select {
+    min-height: 44px;
+    border-radius: 9px;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text-strong);
+    font-size: 12px;
+    font-weight: 450;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-filter-summary {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-filter-summary .button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-universities {
+    gap: 28px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-university-heading {
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-university-heading h3 {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .groups-grid-v2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 {
+    gap: 20px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: none;
+    transition: border-color .15s ease;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2::before {
+    content: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2:hover {
+    transform: none;
+    border-color: var(--border-strong);
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 > header > div {
+    min-width: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .eyebrow {
+    color: var(--brand);
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .065em;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 h3 {
+    margin: 7px 0 10px;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -.035em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 h3 a:hover {
+    color: var(--brand);
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .group-institution {
+    gap: 9px;
+    margin-top: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .group-institution-mark {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .group-institution p {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 > header > .status-pill {
+    justify-self: start;
+    width: auto;
+    min-height: 25px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics span {
+    min-width: 0;
+    gap: 5px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics small {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics b {
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 footer {
+    display: grid;
+    justify-content: stretch;
+    align-items: start;
+    gap: 10px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border);
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 footer > small {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 footer > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .button {
+    min-height: 44px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 .button svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .catalog-preview-note {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    min-width: 0;
+    align-items: start;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .section-card {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .section-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .section-heading h2 {
+    font-size: 18px;
+    letter-spacing: -.025em;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .section-heading p {
+    font-size: 11px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .section-heading > .button {
+    margin-left: -10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry > svg:first-child {
+    width: 21px;
+    height: 21px;
+    color: var(--green);
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry > svg:last-child {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry > span {
+    gap: 5px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry strong {
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry small {
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .joint-entry:hover {
+    border-color: var(--green);
+    background: var(--surface-soft);
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-shortcut {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 15px;
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid color-mix(in srgb, var(--green) 22%, var(--border));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--green) 4%, var(--surface));
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-symbol {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--green) 9%, var(--surface));
+    color: var(--green);
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-symbol svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-eyebrow {
+    color: var(--green);
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: .09em;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-shortcut h2 {
+    margin: 7px 0 9px;
+    color: var(--text-strong);
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -.03em;
+    line-height: 1.3;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-shortcut p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-open {
+    grid-column: 1 / -1;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-color: color-mix(in srgb, var(--green) 25%, var(--border)) !important;
+    background: var(--surface);
+    color: var(--green) !important;
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: none;
+    white-space: normal;
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-open:hover {
+    background: color-mix(in srgb, var(--green) 7%, var(--surface));
+  }
+
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-open svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .agenda-focus {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .agenda-focus h3 {
+    margin: 12px 0 7px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.025em;
+    line-height: 1.4;
+  }
+
+  .teacher42-shell .teacher42-dashboard .agenda-focus p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .agenda-focus small {
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .agenda-focus .hero-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column .button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .priority-list-v2 b {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .teacher42-shell .teacher42-dashboard .priority-list-v2 small {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .teacher42-shell .teacher42-dashboard .empty-compact {
+    gap: 11px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .empty-compact b {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .teacher42-shell .teacher42-dashboard .empty-compact span {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .teacher42-shell .teacher42-dashboard .latest-eval-v2 > div {
+    width: auto;
+    gap: 8px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-strong);
+  }
+
+  .teacher42-shell .teacher42-dashboard .latest-eval-v2 > div span {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 650;
+  }
+
+  .teacher42-shell .teacher42-dashboard .latest-eval-v2 > div b {
+    font-size: 30px;
+    font-weight: 650;
+    letter-spacing: -.035em;
+  }
+
+  .teacher42-shell .teacher42-dashboard .latest-eval-v2 p,
+  .teacher42-shell .teacher42-dashboard .muted-copy {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
+  html[data-theme='dark'] .teacher42-shell .teacher42-dashboard .dashboard-hero .button.primary {
+    color: #10213a;
+  }
+
+  html[data-theme='dark'] .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a {
+    --tile-color: var(--brand);
+  }
+
+  html[data-theme='dark'] .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a:first-child {
+    --tile-color: var(--green);
+  }
+
+  html[data-theme='dark'] .teacher42-shell .teacher42-dashboard .group-card-v2 .eyebrow {
+    color: var(--brand);
+  }
+
+  html[data-theme='dark'] .teacher42-shell .teacher42-dashboard .enarm2027-home-open {
+    color: var(--green) !important;
+  }
+}
+
+@media screen and (max-width: 1199px) {
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-hero {
+    grid-template-columns: minmax(0, 1fr) 210px;
+    gap: 24px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda {
+    padding-left: 22px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card {
+    padding-inline: 16px;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .teacher42-shell .teacher42-dashboard {
+    gap: 22px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-dashboard-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 2px 0 24px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header h1 {
+    margin-top: 20px;
+    font-size: 32px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-actions,
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions {
+    width: 100%;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions .button.primary {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions .button.secondary {
+    flex: 0 0 46px;
+    width: 46px;
+    padding: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .hero-actions .button.secondary span {
+    display: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-self: stretch;
+    align-items: center;
+    gap: 9px 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-label {
+    grid-column: 1 / -1;
+    font-size: 9px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda strong {
+    grid-column: 1;
+    font-size: 16px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda p {
+    grid-column: 1;
+    font-size: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-hero-agenda a {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    align-self: center;
+    font-size: 11px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card {
+    padding: 18px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card:nth-child(even) {
+    border-right: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .teacher42-shell .teacher42-dashboard .groups-grid-v2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters input,
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters select {
+    font-size: 16px;
+  }
+}
+
+@media screen and (max-width: 540px) {
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions {
+    gap: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 125px;
+    padding: 16px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a > svg:last-child {
+    display: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a span {
+    font-size: 12px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a small {
+    font-size: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 16px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-icon {
+    display: none;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card span {
+    font-size: 9px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card b {
+    font-size: 30px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metric-card small {
+    font-size: 10px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading h2 {
+    font-size: 23px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .section-heading > .button {
+    padding-inline: 6px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action {
+    flex-wrap: wrap;
+    padding: 15px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action > div {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .teacher42-shell .teacher42-dashboard .workspace-next-action > a {
+    margin-left: 30px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-catalog-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2 {
+    padding: 20px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-mini-metrics span:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .teacher42-shell .teacher42-dashboard .side-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .teacher42-shell .teacher42-dashboard .dashboard-hero .page-header h1 {
+    font-size: 29px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .dashboard-greeting {
+    font-size: 18px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .teacher42-quick-actions > a {
+    padding: 14px 12px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .metrics-grid .metric-card {
+    padding-inline: 13px;
+  }
+
+  .teacher42-shell .teacher42-dashboard .group-card-v2,
+  .teacher42-shell .teacher42-dashboard .side-column .section-card,
+  .teacher42-shell .teacher42-dashboard .enarm2027-home-shortcut {
+    padding: 18px;
+  }
+}
