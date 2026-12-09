@@ -165,6 +165,8 @@
   .teacher42-shell .mobile-nav .nav-item.active { color: var(--mobile-accent, var(--brand)); background: color-mix(in srgb, var(--mobile-accent, var(--brand)) 9%, var(--surface)); box-shadow: none; font-weight: 700; }
   .teacher42-shell .mobile-nav .nav-item.active svg { color: inherit; background: none; }
   .teacher42-shell .mobile-nav .nav-item::before { display: none; }
+  /* Keep 12px above the floating navigation: 70px bar + 10px bottom inset. */
+  .teacher42-shell .classroom31-control .classroom31-toolbar { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   .teacher42-shell .workspace-tools-dialog { width: min(640px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); padding: 21px; }
 }
 @media screen and (max-width: 540px) {
