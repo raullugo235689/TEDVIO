@@ -10,6 +10,7 @@ type WorkspaceKind = 'library' | 'evaluate';
 const libraryTools: { to: string; icon: IconName; label: string; detail: string; action: string }[] = [
   { to: '/bank', icon: 'bank', label: 'Banco de preguntas', detail: 'Crea, importa y organiza tus preguntas por materia y tema. Tu banco se puede reutilizar entre grupos.', action: 'Abrir banco' },
   { to: '/bank?launch=1', icon: 'classroom', label: 'Preparar una clase', detail: 'Selecciona preguntas revisadas y prepara una sesión. Nada se proyecta hasta que tú lo decidas.', action: 'Elegir preguntas' },
+  { to: '/games/mandibula', icon: 'classroom', label: 'Juego de mandíbula', detail: 'Pega tu lista, sortea un alumno y arrastra la etiqueta al señalamiento anatómico. Consulta y descarga los resultados de la ronda.', action: 'Abrir juego' },
 ];
 const evaluationTools: typeof libraryTools = [
   { to: '/forms', icon: 'bank', label: 'Formularios en línea', detail: 'Asigna preguntas al azar desde tu banco, comparte el enlace y descarga respuestas y calificaciones en Excel.', action: 'Abrir formularios' },

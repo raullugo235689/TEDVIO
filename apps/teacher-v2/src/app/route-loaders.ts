@@ -11,6 +11,7 @@ export const loadGroupDetailPage = () => import('../features/groups/GroupDetailP
 export const loadAttendanceJustificationsPage = () => import('../features/attendance/AttendanceJustificationsPage');
 export const loadAttendancePage = () => import('../features/attendance/AttendancePage');
 export const loadClassroomPage = () => import('../features/classroom/ClassroomPage');
+export const loadMandibleGamePage = () => import('../features/mandible/MandibleGamePage');
 export const loadBankPage = () => import('../features/bank/BankPage');
 export const loadExamPrintPage = () => import('../features/exams/ExamPrintPage');
 export const loadExamsPage = () => import('../features/exams/ExamsPage');
@@ -32,6 +33,7 @@ const routeLoaders: Array<[test: (pathname: string) => boolean, loader: RouteLoa
   [(pathname) => pathname.startsWith('/enarm-2027'), loadEnarm2027Page],
   [(pathname) => pathname === '/evaluate', loadEvaluationWorkspacePage],
   [(pathname) => pathname === '/prepare', loadPreparePage],
+  [(pathname) => pathname === '/games/mandibula', loadMandibleGamePage],
   [(pathname) => pathname.startsWith('/agenda'), loadAgendaPage],
   [(pathname) => pathname.startsWith('/groups/'), loadGroupDetailPage],
   [(pathname) => pathname.startsWith('/groups'), loadGroupsPage],
