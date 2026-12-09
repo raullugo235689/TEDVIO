@@ -123,6 +123,7 @@
   .teacher42-shell .button.primary { background: var(--brand); color: #fff; border-color: var(--brand); box-shadow: none; }
   .teacher42-shell .button.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); box-shadow: none; }
   html[data-theme='dark'] .teacher42-shell .button.primary { color: #10223c; }
+  html[data-theme='dark'] .teacher42-shell .button.danger { background: var(--red); border-color: var(--red); color: #10223c; }
   .teacher42-shell .button.secondary { background: var(--surface); border-color: var(--border); color: var(--text-strong); }
   .teacher42-shell .button.ghost { border-color: var(--border); background: transparent; color: var(--text); }
   .teacher42-shell .button.compact { min-height: 44px; padding: 9px 12px; font-size: 11px; }
