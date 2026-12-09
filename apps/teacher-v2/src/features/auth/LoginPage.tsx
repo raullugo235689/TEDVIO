@@ -116,7 +116,9 @@ export function LoginPage() {
   }, []);
 
   if (auth.status === 'loading') return <LoadingScreen label="Recuperando tu sesión…" />;
-  if (auth.status === 'authenticated') return <Navigate to="/" replace />;
+  // Only this known activity may resume after sign-in; arbitrary redirect URLs are never accepted.
+  const signedInDestination = location.state?.returnTo === '/games/mandibula' ? '/games/mandibula' : '/';
+  if (auth.status === 'authenticated') return <Navigate to={signedInDestination} replace />;
 
   function changeMode(nextMode: AccessMode) {
     setMode(nextMode);

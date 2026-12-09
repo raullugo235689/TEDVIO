@@ -18,6 +18,7 @@ export const navigation: NavigationItem[] = [
   { to: '/attendance-joint', label: 'Asistencia conjunta', shortLabel: 'Asistencia conjunta', icon: 'attendance', section: 'operation', migrated: true },
   { to: '/classroom', label: 'Modo Clase', shortLabel: 'Clase', icon: 'classroom', section: 'operation', migrated: true },
   { to: '/bank', label: 'Banco de preguntas', shortLabel: 'Preguntas', icon: 'bank', section: 'operation', migrated: true },
+  { to: '/games/mandibula', label: 'Juego de mandíbula', shortLabel: 'Mandíbula', icon: 'classroom', section: 'operation', migrated: true },
   { to: '/exams', label: 'Evaluaciones', shortLabel: 'Evaluar', icon: 'exam', section: 'operation', migrated: true },
   { to: '/forms', label: 'Formularios en línea', shortLabel: 'Formularios', icon: 'exam', section: 'operation', migrated: true },
   { to: '/crosswords', label: 'Crucigramas', shortLabel: 'Crucigramas', icon: 'exam', section: 'operation', migrated: true },
@@ -35,7 +36,7 @@ export const navigation: NavigationItem[] = [
 export const navigationGroups = [
   { to: '/', children: ['/agenda', '/classroom'] },
   { to: '/groups', children: ['/attendance', '/attendance-justifications', '/attendance-joint', '/students'] },
-  { to: '/prepare', children: ['/bank'] },
+  { to: '/prepare', children: ['/bank', '/games/mandibula'] },
   { to: '/evaluate', children: ['/exams', '/forms', '/crosswords', '/omr', '/gradebook', '/periods'] },
   { to: '/reports', children: ['/analytics'] },
 ].map((group) => ({

@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactElement } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { useAuth } from '../features/auth/AuthProvider';
 import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
@@ -14,6 +14,7 @@ import {
   loadAttendancePage,
   loadBankPage,
   loadClassroomPage,
+  loadMandibleGamePage,
   loadDashboardPage,
   loadPreparePage,
   loadEvaluationWorkspacePage,
@@ -41,6 +42,7 @@ const GroupsPage = lazy(() => loadGroupsPage().then((module) => ({ default: modu
 const GroupDetailPage = lazy(() => loadGroupDetailPage().then((module) => ({ default: module.GroupDetailPage })));
 const AttendancePage = lazy(() => loadAttendancePage().then((module) => ({ default: module.AttendancePage })));
 const ClassroomPage = lazy(() => loadClassroomPage().then((module) => ({ default: module.ClassroomPage })));
+const MandibleGamePage = lazy(loadMandibleGamePage);
 const BankPage = lazy(() => loadBankPage().then((module) => ({ default: module.BankPage })));
 const ExamPrintPage = lazy(() => loadExamPrintPage().then((module) => ({ default: module.ExamPrintPage })));
 const ExamsPage = lazy(() => loadExamsPage().then((module) => ({ default: module.ExamsPage })));
@@ -65,8 +67,9 @@ const RespondCrosswordPage = lazy(() => import('../features/forms/CrosswordPage'
 
 function ProtectedShell() {
   const auth = useAuth();
+  const location = useLocation();
   if (auth.status === 'loading') return <LoadingScreen />;
-  if (auth.status !== 'authenticated') return <Navigate to="/login" replace />;
+  if (auth.status !== 'authenticated') return <Navigate to="/login" state={{ returnTo: location.pathname }} replace />;
   return (
     <LegalConsentGate>
       <OnboardingExperience>
@@ -95,6 +98,7 @@ export function App() {
         <Route index element={tool(<DashboardPage />, 'Preparando tu centro docente…')} />
         <Route path="evaluate" element={tool(<EvaluationWorkspacePage />, 'Abriendo Evaluar…')} />
         <Route path="prepare" element={tool(<PreparePage />, 'Abriendo preguntas y exámenes…')} />
+        <Route path="games/mandibula" element={tool(<MandibleGamePage />, 'Preparando el juego de mandíbula…')} />
         <Route path="enarm-2027" element={tool(<Enarm2027Page />, 'Preparando tu estudio ENARM 2027…')} />
         <Route path="agenda" element={tool(<AgendaPage />, 'Abriendo Agenda…')} />
         <Route path="attendance-justifications" element={tool(<AttendanceJustificationsPage />, 'Consultando justificaciones…')} />
