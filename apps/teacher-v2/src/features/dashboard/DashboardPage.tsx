@@ -141,18 +141,6 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <JointAttendanceShortcut />
-
-      <section className="enarm2027-home-shortcut" aria-label="Mi preparación ENARM 2027">
-        <span className="enarm2027-home-symbol"><Icon name="exam" /></span>
-        <div>
-          <span className="enarm2027-home-eyebrow">MI FORMACIÓN PERSONAL</span>
-          <h2>ENARM 2027</h2>
-          <p>Casos clínicos, repaso inteligente y simulador en tu misma cuenta TEDVIO.</p>
-        </div>
-        <Link to="/enarm-2027" className="button secondary enarm2027-home-open">Abrir mi preparación <Icon name="arrow" /></Link>
-      </section>
-
       {data.warnings.length ? (
         <div className="warning-strip"><Icon name="alert" /><span>Algunos datos complementarios no pudieron cargarse: {data.warnings.join(' · ')}</span></div>
       ) : null}
@@ -181,6 +169,18 @@ export function DashboardPage() {
         </SectionCard>
 
         <div className="side-column">
+          <JointAttendanceShortcut />
+
+          <section className="enarm2027-home-shortcut" aria-label="Mi preparación ENARM 2027">
+            <span className="enarm2027-home-symbol"><Icon name="exam" /></span>
+            <div>
+              <span className="enarm2027-home-eyebrow">MI FORMACIÓN PERSONAL</span>
+              <h2>ENARM 2027</h2>
+              <p>Casos clínicos, repaso inteligente y simulador en tu misma cuenta TEDVIO.</p>
+            </div>
+            <Link to="/enarm-2027" className="button secondary enarm2027-home-open">Abrir mi preparación <Icon name="arrow" /></Link>
+          </section>
+
           <SectionCard className="agenda-section">
             <div className="section-heading"><div><span className="eyebrow">EN TU AGENDA</span><h2>{agenda.current ? 'Clase en curso' : 'Tu próxima clase'}</h2><p>{agenda.today.length ? `${agenda.today.length} clase${agenda.today.length === 1 ? '' : 's'} hoy.` : 'Hoy no tienes clases programadas.'}</p></div><Link className="button ghost compact" to="/agenda">Ver agenda</Link></div>
             <AgendaFocus occurrence={currentOrNext} label={agenda.current ? 'AHORA' : 'SIGUIENTE'} />
