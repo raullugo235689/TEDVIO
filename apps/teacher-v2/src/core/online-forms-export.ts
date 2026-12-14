@@ -95,3 +95,70 @@ export async function exportOnlineFormResults(detail: OnlineFormDetail): Promise
   link.href = url; link.download = `TEDVIO_${detail.form.title.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 90)}_resultados.xlsx`;
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** One read-only consolidated workbook; individual four-sheet export stays unchanged. */
+export async function buildMultipleOnlineFormWorkbook(results: OnlineFormResults[]) {
+  if (!results.length || results.length > 20) throw new Error('Selecciona entre 1 y 20 formularios.');
+  if (new Set(results.map(result => result.form.id)).size !== results.length) throw new Error('Hay formularios repetidos en la selección.');
+  const { default: ExcelJS } = await import('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'TEDVIO'; workbook.title = 'Resultados consolidados de formularios';
+  const overview: Cell[][] = [];
+  const combined: Cell[][] = [];
+  const used = new Set(['Resumen general', 'Todos los intentos']);
+  const perForm: { name: string; sheet: FormExportSheet }[] = [];
+  for (const [index, result] of results.entries()) {
+    const form = result.form;
+    const delivered = result.attempts.filter(attempt => attempt.status === 'submitted');
+    const grades = delivered.map(attempt => attempt.percentage).filter((p): p is number => p != null && Number.isFinite(p));
+    const average = grades.length ? Math.round(grades.reduce((a, b) => a + b, 0) / grades.length * 10) / 100 : null;
+    const nameRoot = `${String(index + 1).padStart(2, '0')} ${form.title.replace(/[^\p{L}\p{N} _-]/gu, ' ').trim()}`.slice(0, 31) || `Formulario ${index + 1}`;
+    let name = nameRoot, suffix = 2;
+    while (used.has(name.toLocaleLowerCase('es-MX'))) { const ending = ` (${suffix++})`; name = nameRoot.slice(0, 31 - ending.length) + ending; }
+    used.add(name.toLocaleLowerCase('es-MX'));
+    const source = onlineFormExportSheets(result)[0]!;
+    perForm.push({ name, sheet: source });
+    overview.push([form.title, form.code, form.id, form.status, result.attempts.length, delivered.length, result.attempts.length - delivered.length, average, name]);
+    for (const attempt of result.attempts) {
+      const submitted = attempt.status === 'submitted';
+      combined.push([form.title, form.code, form.id, attempt.id, attempt.display_name, attempt.enrollment,
+        attempt.declared_group || form.group_name || null, attempt.attempt_no,
+        submitted ? (attempt.auto_submitted ? 'Entregado al cierre' : 'Entregado') : 'En curso',
+        attempt.started_at, attempt.submitted_at, submitted ? attempt.score : null,
+        attempt.max_score, submitted ? attempt.percentage : null,
+        submitted && attempt.percentage != null ? Math.round(attempt.percentage * 10) / 100 : null]);
+    }
+  }
+  const sheets: FormExportSheet[] = [
+    { name: 'Resumen general', headers: ['Formulario','Código','ID formulario','Estado','Intentos totales','Entregados','En curso','Promedio / 10','Hoja'], rows: overview, widths: [45,18,38,18,18,16,16,18,32] },
+    { name: 'Todos los intentos', headers: ['Formulario','Código','ID formulario','ID intento','Alumno','Matrícula','Grupo','N.º intento','Estado','Inicio (UTC)','Entrega (UTC)','Puntos','Máximo','Porcentaje','Calificación / 10'], rows: combined, widths: [45,18,38,38,32,22,22,14,22,28,28,14,14,16,20] },
+  ];
+  for (const entry of perForm) sheets.push({ ...entry.sheet, name: entry.name });
+  for (const sheet of sheets) {
+    const ws = workbook.addWorksheet(sheet.name, { views: [{ state: 'frozen', ySplit: 1, xSplit: sheet.name === 'Todos los intentos' ? 2 : 0 }] });
+    ws.columns = sheet.headers.map((header, i) => ({ header, width: sheet.widths[i] || 25 }));
+    ws.addRows(sheet.rows);
+    ws.getRow(1).height = 38;
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF153A57' } };
+    ws.getRow(1).alignment = { vertical: 'middle', wrapText: true };
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, sheet.rows.length + 1), column: sheet.headers.length } };
+    ws.eachRow((row, rowIndex) => {
+      if (rowIndex === 1) return;
+      row.alignment = { vertical: 'top', wrapText: true };
+      row.eachCell(cell => { if (typeof cell.value === 'number') cell.numFmt = '0.##'; });
+    });
+  }
+  return workbook;
+}
+
+export async function exportMultipleOnlineFormResults(results: OnlineFormResults[]): Promise<void> {
+  const workbook = await buildMultipleOnlineFormWorkbook(results);
+  const buffer = await workbook.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([new Uint8Array(buffer).buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `TEDVIO_formularios_consolidados_${new Date().toISOString().slice(0,10)}.xlsx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
