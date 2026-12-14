@@ -71,6 +71,34 @@ function AgendaFocus({ occurrence, label }: { occurrence: AgendaOccurrence | nul
   );
 }
 
+function TodayAgenda({ items }: { items: AgendaOccurrence[] }) {
+  return (
+    <SectionCard className="premium21-today">
+      <div className="section-heading compact">
+        <div><span className="eyebrow">PLAN DEL DÍA</span><h2>Clases de hoy</h2><p>Horarios registrados en tu agenda.</p></div>
+        <Link className="button ghost compact" to="/agenda">Agenda completa <Icon name="arrow" /></Link>
+      </div>
+      {items.length ? (
+        <ol className="premium21-today-list">
+          {items.map(item => {
+            const now = new Date();
+            const underway = item.start <= now && now < item.end;
+            const finished = item.end <= now;
+            return (
+              <li key={item.source.id + ':' + item.originalDate + ':' + item.start.toISOString()} className={underway ? 'is-current' : finished ? 'is-finished' : ''}>
+                <time dateTime={item.start.toISOString()}>{formatTime(item.slot.start_time)}<small>{formatTime(item.slot.end_time)}</small></time>
+                <div><strong>{groupSubject(item.group)}</strong><span>{groupName(item.group)}{item.slot.room ? ' · ' + item.slot.room : ''}</span></div>
+                <span className="premium21-today-state">{underway ? 'En curso' : finished ? 'Finalizada' : 'Próxima'}</span>
+                <Link className="button ghost compact" to={`/classroom?group=${encodeURIComponent(item.slot.group_id)}`} aria-label={`Abrir clase de ${groupSubject(item.group)}`}>Abrir <Icon name="arrow" /></Link>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="premium21-today-empty">No hay clases registradas para hoy. Consulta tu agenda para organizar la jornada.</p>}
+    </SectionCard>
+  );
+}
+
 function GroupCard({ group }: { group: DashboardGroup }) {
   return (
     <article className="group-card-v2" data-group-id={group.id} data-group-color={groupAccent(group.id)}>
@@ -127,7 +155,7 @@ export function DashboardPage() {
               <button className="button primary" type="button" onClick={() => navigate(currentOrNext ? `/classroom?group=${encodeURIComponent(currentOrNext.slot.group_id)}` : '/classroom')}>
                 <Icon name="classroom" />Iniciar clase
               </button>
-              <button className="button secondary" type="button" aria-label="Actualizar" onClick={() => queryClient.invalidateQueries({ queryKey: ['teacher-home'] })}>
+              <button className="button secondary" type="button" aria-label="Actualizar" disabled={home.isFetching} onClick={() => queryClient.invalidateQueries({ queryKey: ['teacher-home'] })}>
                 <Icon name="refresh" /><span>Actualizar</span>
               </button>
             </div>
@@ -140,6 +168,11 @@ export function DashboardPage() {
           <Link to={currentOrNext ? `/groups/${currentOrNext.slot.group_id}` : '/agenda'}>{currentOrNext ? 'Abrir grupo' : 'Ver agenda'} <Icon name="arrow" /></Link>
         </div>
       </section>
+
+      <div className="premium21-data-note" role="status">
+        <Icon name="refresh" />
+        <span>{home.isFetching ? 'Actualizando datos…' : home.dataUpdatedAt ? `Consulta actualizada a las ${new Date(home.dataUpdatedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : 'Datos de la última consulta'}</span>
+      </div>
 
       {data.warnings.length ? (
         <div className="warning-strip"><Icon name="alert" /><span>Algunos datos complementarios no pudieron cargarse: {data.warnings.join(' · ')}</span></div>
@@ -158,6 +191,8 @@ export function DashboardPage() {
         <MetricCard icon="alert" label="En riesgo" value={String(risk)} detail={risk ? 'Requieren atención' : 'Sin alertas críticas'} tone={risk ? 'red' : 'neutral'} />
         <MetricCard icon="shield" label="Seguimiento" value={String(watch)} detail="Vigilancia preventiva" tone={watch ? 'violet' : 'neutral'} />
       </section>
+
+      <TodayAgenda items={agenda.today} />
 
       <div className="dashboard-columns teacher42-dashboard-columns">
         <SectionCard className="dashboard-groups-section">

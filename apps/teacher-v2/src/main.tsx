@@ -88,4 +88,5 @@ import './styles/product-navigation.css';
 
 import './styles/appearance-workspace.css';
 import './styles/appearance-dashboard.css';
+import './styles/dashboard-premium21.css';
 import './styles/appearance-login.css';
