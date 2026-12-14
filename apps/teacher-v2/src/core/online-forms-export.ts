@@ -112,7 +112,7 @@ export async function buildMultipleOnlineFormWorkbook(results: OnlineFormResults
     const delivered = result.attempts.filter(attempt => attempt.status === 'submitted');
     const grades = delivered.map(attempt => attempt.percentage).filter((p): p is number => p != null && Number.isFinite(p));
     const average = grades.length ? Math.round(grades.reduce((a, b) => a + b, 0) / grades.length * 10) / 100 : null;
-    const nameRoot = `${String(index + 1).padStart(2, '0')} ${form.title.replace(/[\\[\\]\\:*?\\/\\\\]/g, ' ').trim()}`.slice(0, 31) || `Formulario ${index + 1}`;
+    const nameRoot = `${String(index + 1).padStart(2, '0')} ${form.title.replace(/[^\p{L}\p{N} _-]/gu, ' ').trim()}`.slice(0, 31) || `Formulario ${index + 1}`;
     let name = nameRoot, suffix = 2;
     while (used.has(name.toLocaleLowerCase('es-MX'))) { const ending = ` (${suffix++})`; name = nameRoot.slice(0, 31 - ending.length) + ending; }
     used.add(name.toLocaleLowerCase('es-MX'));
