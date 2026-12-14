@@ -38,6 +38,9 @@ export async function fetchOnlineFormsWorkspace(user: User): Promise<OnlineForms
   ]);
   return { forms, groups, questions: questions.filter(compatibleOnlineFormQuestion) };
 }
+export async function fetchOnlineFormResults(_user: User, formId: string): Promise<OnlineFormResults> {
+  return call<OnlineFormResults>('v2_online_form_results', { p_form_id: formId });
+}
 export async function fetchOnlineFormDetail(user: User, formId: string): Promise<OnlineFormDetail> {
   const [form, results, questions] = await Promise.all([
     call<OnlineForm>('v2_online_form_detail', { p_form_id: formId }),

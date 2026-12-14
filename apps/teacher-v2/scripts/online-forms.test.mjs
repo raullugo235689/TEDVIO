@@ -104,3 +104,29 @@ test('solo una denegación definitiva de intento ausente permite sustituir el ac
     assert.equal(onlineFormAttemptUnavailable(error), false);
   }
 });
+
+test('exportación conjunta conserva todos los intentos, grupos y hojas separadas', async () => {
+  const first = exportFixture();
+  first.form = { ...first.form, id: 'form-1', status: 'closed', title: 'Parcial / Unidad 1' };
+  const second = exportFixture();
+  second.form = { ...second.form, id: 'form-2', status: 'published', title: 'Parcial / Unidad 1' };
+  second.attempts = second.attempts.map(a => ({ ...a, id: a.id + '-2', enrollment: '0007' }));
+  const { buildMultipleOnlineFormWorkbook } = await import('../src/core/online-forms-export.ts');
+  const book = await buildMultipleOnlineFormWorkbook([first, second]);
+  assert.equal(book.worksheets.length, 4);
+  assert.deepEqual(book.worksheets.slice(0,2).map(s => s.name), ['Resumen general','Todos los intentos']);
+  assert.notEqual(book.worksheets[2].name, book.worksheets[3].name);
+  assert.equal(book.getWorksheet('Todos los intentos').rowCount, 5);
+  assert.equal(book.getWorksheet('Todos los intentos').getCell('F2').value, '0001');
+  assert.equal(book.getWorksheet('Todos los intentos').getCell('F4').value, '0007');
+  assert.equal(book.getWorksheet('Todos los intentos').getCell('O3').value, null);
+  assert.equal(book.getWorksheet('Resumen general').getCell('H2').value, 5);
+  const buffer = await book.xlsx.writeBuffer();
+  const { default: ExcelJS } = await import('exceljs');
+  const recovered = new ExcelJS.Workbook(); await recovered.xlsx.load(buffer);
+  assert.equal(recovered.worksheets.length, 4);
+  assert.equal(recovered.worksheets[2].getCell('C2').value, '0001');
+  assert.equal(recovered.worksheets[2].getCell('B2').type, ExcelJS.ValueType.String);
+  await assert.rejects(buildMultipleOnlineFormWorkbook([]), /1 y 20/);
+  await assert.rejects(buildMultipleOnlineFormWorkbook([first, first]), /repetidos/);
+});

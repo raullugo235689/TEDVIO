@@ -11,6 +11,7 @@ import {
   deleteOnlineFormAttempt,
   emptyOnlineFormDraft,
   fetchOnlineFormDetail,
+  fetchOnlineFormResults,
   fetchOnlineFormsWorkspace,
   onlineFormDetailKey,
   onlineFormDraftFromDetail,
@@ -34,7 +35,7 @@ import {
   type OnlineFormsWorkspace,
   type OnlineFormStatus,
 } from '../../core/online-forms';
-import { exportOnlineFormResults } from '../../core/online-forms-export';
+import { exportOnlineFormResults, exportMultipleOnlineFormResults } from '../../core/online-forms-export';
 import { ActionDialog } from '../../shared/ActionDialog';
 import { EmptyState, ErrorPanel, LoadingScreen, PageHeader, SectionCard, StatusPill } from '../../shared/components';
 import { Icon } from '../../shared/icons';
@@ -360,6 +361,36 @@ function OnlineFormEditor({ workspace, initialDraft, initialUpdatedAt, onCancel 
 function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
+  const auth = useAuth();
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [exportError, setExportError] = useState('');
+  const [exportNotice, setExportNotice] = useState('');
+  const [exportProgress, setExportProgress] = useState('');
+  const bulkExport = useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (!auth.user) throw new Error('Inicia sesión docente para descargar.');
+      if (!ids.length) throw new Error('Selecciona al menos un formulario.');
+      if (ids.length > 20) throw new Error('Selecciona hasta 20 formularios por archivo.');
+      const selected = workspace.forms.filter(form => ids.includes(form.id));
+      if (selected.length !== ids.length) throw new Error('La selección cambió. Actualiza la lista.');
+      // Never use cached results for academic exports: fetch each selected owner-scoped RPC anew.
+      const results = [];
+      for (const [index, form] of selected.entries()) {
+        setExportProgress(`Consultando ${index + 1} de ${selected.length}: ${form.title}`);
+        results.push(await fetchOnlineFormResults(auth.user, form.id));
+      }
+      setExportProgress('Preparando archivo Excel…');
+      await exportMultipleOnlineFormResults(results);
+      return selected.length;
+    },
+    onSuccess: count => { setExportNotice(`Excel de ${count} formularios preparado para descarga.`); setExportError(''); setExportProgress(''); },
+    onError: error => { setExportError(onlineFormError(error)); setExportProgress(''); },
+  });
+  function toggleSelected(id: string, checked: boolean) {
+    setExportError(''); setExportNotice('');
+    setSelectedIds(current => checked ? [...new Set([...current, id])] : current.filter(value => value !== id));
+  }
   const [params, setParams] = useSearchParams();
   const requestedGroup = params.get('group') || '';
   const groupId = workspace.groups.some(group => group.id === requestedGroup) ? requestedGroup : '';
@@ -372,6 +403,8 @@ function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
       return !needle || [form.title, groupLabel(group)].join(' ').toLocaleLowerCase('es-MX').includes(needle);
     }).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   }, [workspace, query, status, groupId]);
+  const filteredIds = filtered.map(form => form.id);
+  const checkedFiltered = filteredIds.length > 0 && filteredIds.every(id => selectedIds.includes(id));
   const createLink = groupId ? `/forms/new?group=${encodeURIComponent(groupId)}` : '/forms/new';
   const submitted = workspace.forms.reduce((sum, form) => sum + (form.submitted_count || 0), 0);
 
@@ -379,7 +412,7 @@ function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
     <div className="view-stack online-forms-page">
       <section className="of-hero">
         <PageHeader eyebrow="EVALUAR · FORMULARIOS" title="Formularios en línea" detail="Crea exámenes desde tu banco, asigna preguntas al azar y consulta los resultados de cada alumno."
-          actions={<Link className="button primary" to={createLink}><span aria-hidden="true">+</span> Nuevo formulario</Link>} />
+          actions={<><button type="button" className="button secondary" disabled={bulkExport.isPending} onClick={() => { setBulkMode(value => !value); setSelectedIds([]); setExportError(''); setExportNotice(''); }}>{bulkMode ? 'Cerrar selección' : 'Exportar varios formularios'}</button><Link className="button primary" to={createLink}><span aria-hidden="true">+</span> Nuevo formulario</Link></>} />
         <dl className="of-metrics" aria-label="Resumen de formularios">
           <div><dt>Formularios</dt><dd>{workspace.forms.length}</dd></div>
           <div><dt>Publicados</dt><dd>{workspace.forms.filter(form => form.status === 'published').length}</dd></div>
@@ -393,10 +426,24 @@ function OnlineFormsHome({ workspace }: { workspace: OnlineFormsWorkspace }) {
           <label>Grupo<select value={groupId} onChange={event => { const next = new URLSearchParams(params); if (event.target.value) next.set('group', event.target.value); else next.delete('group'); setParams(next); }}><option value="">Todos los grupos</option>{workspace.groups.map(group => <option key={group.id} value={group.id}>{groupLabel(group)}</option>)}</select></label>
         </div>
       </SectionCard>
+      {bulkMode ? <SectionCard className="of-bulk-panel">
+        <h2>Exportación conjunta a Excel</h2>
+        <p>Elige hasta 20 formularios. El archivo incluirá un resumen general, todos los intentos y una hoja de respuestas por formulario. La descarga es de solo lectura y requiere sesión docente.</p>
+        <div className="of-bulk-actions">
+          <button className="button secondary compact" type="button" disabled={bulkExport.isPending || !filteredIds.length} onClick={() => { if (checkedFiltered) setSelectedIds(current => current.filter(id => !filteredIds.includes(id))); else setSelectedIds(current => [...new Set([...current, ...filteredIds])].slice(0, 20)); }}>{checkedFiltered ? 'Quitar formularios filtrados' : 'Seleccionar formularios filtrados (máx. 20)'}</button>
+          <button className="button ghost compact" type="button" disabled={bulkExport.isPending || !selectedIds.length} onClick={() => setSelectedIds([])}>Limpiar selección</button>
+          <span aria-live="polite">{selectedIds.length} de 20 seleccionados</span>
+        </div>
+        <button type="button" className="button primary" disabled={bulkExport.isPending || !selectedIds.length} onClick={() => { setExportError(''); setExportNotice(''); bulkExport.mutate(selectedIds); }}>{bulkExport.isPending ? 'Preparando Excel…' : `Descargar Excel conjunto (${selectedIds.length})`}</button>
+        {exportProgress ? <p role="status">{exportProgress}</p> : null}
+        {exportError ? <p className="of-message error" role="alert">{exportError}</p> : null}
+        {exportNotice ? <p className="of-message" role="status">{exportNotice}</p> : null}
+      </SectionCard> : null}
       {filtered.length ? (
         <div className="of-list">
           {filtered.map(form => (
             <article className="of-card" key={form.id}>
+              {bulkMode ? <label className="of-bulk-choice"><input type="checkbox" aria-label={`Incluir ${form.title} en Excel conjunto`} checked={selectedIds.includes(form.id)} disabled={bulkExport.isPending || (!selectedIds.includes(form.id) && selectedIds.length >= 20)} onChange={event => toggleSelected(form.id, event.target.checked)} /><span className="of-sr-only">Seleccionar formulario</span></label> : null}
               <div className="of-card-document" aria-hidden="true"><Icon name="exam" /></div>
               <div className="of-card-content">
                 <div className="of-pills"><StatusPill tone={statusTones[form.status]}>{statusLabels[form.status]}</StatusPill><span className="of-hint">{groupLabel(workspace.groups.find(group => group.id === form.group_id))}</span></div>

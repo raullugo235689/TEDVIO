@@ -331,3 +331,11 @@ html[data-theme="dark"] .of-card { box-shadow: none; }
   .of-overview, .of-dialog .of-overview { grid-template-columns: minmax(0, 1fr); }
   .of-share > div > .button { flex: 1; }
 }
+
+.of-bulk-panel { display:grid; gap:14px; }
+.of-bulk-panel h2 { margin:0; font-size:20px; }
+.of-bulk-panel p { margin:0; color:var(--muted); line-height:1.6; }
+.of-bulk-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.of-bulk-actions span { color:var(--muted); font-size:12px; }
+.of-bulk-choice { display:flex; align-items:center; justify-content:center; align-self:start; min-width:44px; min-height:44px; cursor:pointer; }
+.of-bulk-choice input { width:19px; height:19px; accent-color:var(--brand); cursor:pointer; }
