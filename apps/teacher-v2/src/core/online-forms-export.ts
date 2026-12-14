@@ -116,7 +116,7 @@ export async function buildMultipleOnlineFormWorkbook(results: OnlineFormResults
     let name = nameRoot, suffix = 2;
     while (used.has(name.toLocaleLowerCase('es-MX'))) { const ending = ` (${suffix++})`; name = nameRoot.slice(0, 31 - ending.length) + ending; }
     used.add(name.toLocaleLowerCase('es-MX'));
-    const source = onlineFormExportSheets(result)[0];
+    const source = onlineFormExportSheets(result)[0]!;
     perForm.push({ name, sheet: source });
     overview.push([form.title, form.code, form.id, form.status, result.attempts.length, delivered.length, result.attempts.length - delivered.length, average, name]);
     for (const attempt of result.attempts) {
