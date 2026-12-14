@@ -1,0 +1,27 @@
+/* Dashboard Premium 2.1: read-only daily schedule from the existing teacher-home query. */
+@media screen {
+  .teacher42-shell .premium21-data-note { display:flex; align-items:center; gap:7px; margin-top:-14px; color:var(--muted); font-size:11px; }
+  .teacher42-shell .premium21-data-note svg { width:14px; height:14px; }
+  .teacher42-shell .premium21-today { padding:22px 24px; }
+  .teacher42-shell .premium21-today .section-heading { margin-bottom:16px; }
+  .teacher42-shell .premium21-today-list { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .teacher42-shell .premium21-today-list li { display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:10px; align-items:center; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); }
+  .teacher42-shell .premium21-today-list li.is-current { border-color:var(--green); background:color-mix(in srgb,var(--green) 5%,var(--surface)); }
+  .teacher42-shell .premium21-today-list time { display:grid; font-size:16px; font-weight:700; color:var(--text-strong); font-variant-numeric:tabular-nums; }
+  .teacher42-shell .premium21-today-list time small { font-size:11px; font-weight:500; color:var(--muted); }
+  .teacher42-shell .premium21-today-list li > div { display:grid; gap:5px; min-width:0; }
+  .teacher42-shell .premium21-today-list strong { font-size:12px; color:var(--text-strong); overflow-wrap:anywhere; }
+  .teacher42-shell .premium21-today-list li > div span { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+  .teacher42-shell .premium21-today-list .premium21-today-state { grid-column:2; font-size:10px; font-weight:600; color:var(--muted); }
+  .teacher42-shell .premium21-today-list .is-current .premium21-today-state { color:var(--green); }
+  .teacher42-shell .premium21-today-list .button { grid-column:3; grid-row:1 / 3; min-height:44px; }
+  .teacher42-shell .premium21-today-empty { margin:0; padding:16px; border:1px dashed var(--border); border-radius:12px; color:var(--muted); font-size:12px; }
+}
+@media screen and (max-width:900px) {
+  .teacher42-shell .premium21-today-list { grid-template-columns:minmax(0,1fr); }
+}
+@media screen and (max-width:540px) {
+  .teacher42-shell .premium21-today { padding:18px; }
+  .teacher42-shell .premium21-today-list li { grid-template-columns:52px minmax(0,1fr) auto; padding:12px; }
+  .teacher42-shell .premium21-today .section-heading { align-items:flex-start; }
+}
