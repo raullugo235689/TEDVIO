@@ -115,3 +115,66 @@ test('Projection 2.x carga su cliente local sin dejar una pantalla vacía', asyn
   expect(failedRequests).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
+
+
+test.describe('recorridos aislados de autenticación', () => {
+  test.use({ serviceWorkers: 'block' });
+
+test('el registro carga consentimientos y ofrece reintento tras un error (sin datos reales)', async ({ page }) => {
+  await page.route('**/config.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.TEDVIO_CONFIG={SUPABASE_URL:"https://legal-fixture.supabase.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-publishable-key"};',
+  }));
+  let requests = 0;
+  let serviceUnreachable = true;
+  await page.route('https://legal-fixture.supabase.test/**', async (route) => {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,GET,OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    requests += 1;
+    if (serviceUnreachable) {
+      await route.fulfill({ status: 503, headers: cors, json: { message: 'Servicio no disponible' } });
+    } else {
+      await route.fulfill({ status: 200, headers: cors, json: [
+        { document_key: 'privacy', version: '2026', title: 'Aviso de privacidad', summary: 'Prueba', content_html: '<p>Aviso ficticio</p>', required: true },
+        { document_key: 'terms', version: '2026', title: 'Términos de uso', summary: 'Prueba', content_html: '<p>Condiciones ficticias</p>', required: true },
+      ] });
+    }
+  });
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Reintentar carga de documentos' })).toBeVisible();
+  serviceUnreachable = false;
+  await page.getByRole('button', { name: 'Reintentar carga de documentos' }).click();
+  await expect(page.getByText('Acepto Aviso de privacidad · v2026')).toBeVisible();
+  await expect(page.getByText('Acepto Términos de uso · v2026')).toBeVisible();
+  expect(requests).toBeGreaterThanOrEqual(2);
+});
+
+test('el contador de recuperación termina sin cambiar de pantalla', async ({ page }) => {
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.evaluate(() => localStorage.setItem('tedvio.auth.cooldown.v21.recover', String(Date.now() + 6000)));
+  await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click();
+  await expect(page.getByRole('button', { name: /Reintentar en \d+s/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Enviar enlace de recuperación' })).toBeEnabled({ timeout: 11000 });
+});
+
+
+test('cambiar de Crear cuenta a Ingresar durante carga legal no bloquea el acceso', async ({ page }) => {
+  await page.route('**/config.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.TEDVIO_CONFIG={SUPABASE_URL:"https://auth-switch-fixture.supabase.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-publishable-key"};',
+  }));
+  await page.route('https://auth-switch-fixture.supabase.test/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
+    // A request in progress when the user changes mode should not block login.
+    await new Promise(resolve => setTimeout(resolve, 1800));
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).first().click();
+  await expect(page.getByText('Cargando documentos vigentes…')).toBeVisible();
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Entrar a TEDVIO' })).toBeEnabled();
+});
+
+});
