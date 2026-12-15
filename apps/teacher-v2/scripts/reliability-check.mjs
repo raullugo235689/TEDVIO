@@ -33,6 +33,7 @@ must(reliability.includes('MAX_QUEUE_ITEMS') && reliability.includes('flushRelia
 must(reliability.includes('BLOCKED_CONTEXT_KEY') && reliability.includes('sanitizeContext') && reliability.includes('[redactado]'), 'el diagnóstico elimina campos académicos sensibles');
 must(reliability.includes('diagnostics_included') && reliability.includes('includeDiagnostics'), 'el usuario controla si adjunta diagnóstico técnico');
 must(provider.includes('SupportDialog') && provider.includes('useReliability') && provider.includes('PENDIENTE DE ENVÍO'), 'el producto muestra confirmación y estado del reporte');
+must(support.includes('reports.isError') && !support.includes("'Supabase disponible'") && support.includes('El servidor respondió a la consulta de reportes.'), 'estado de conexión no presenta online como evidencia del servidor');
 must(support.includes('MIS REPORTES') && support.includes('Sin respuestas, notas ni calificaciones'), 'el centro de soporte explica seguimiento y privacidad');
 must(css.includes('.support-dialog-backdrop') && css.includes('.route-error-panel') && css.includes('@media (max-width: 640px)'), 'Reliability Core tiene diseño adaptable a iPhone');
 must(!/OPENAI|AI_GATEWAY|gpt-/i.test(`${main}\n${reliability}\n${provider}\n${support}`), 'Reliability Core no introduce IA generativa ni costo por tokens');
