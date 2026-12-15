@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// Isolate mocked Supabase across reloads: the PWA service worker otherwise
+// serves the real config.js and escapes the synthetic fixture on refresh.
+test.use({ serviceWorkers: 'block' });
+
 const code = 'RECV01';
 const token = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const activity = {

@@ -117,6 +117,9 @@ test('Projection 2.x carga su cliente local sin dejar una pantalla vacía', asyn
 });
 
 
+test.describe('recorridos aislados de autenticación', () => {
+  test.use({ serviceWorkers: 'block' });
+
 test('el registro carga consentimientos y ofrece reintento tras un error (sin datos reales)', async ({ page }) => {
   await page.route('**/config.js*', route => route.fulfill({
     contentType: 'application/javascript',
@@ -172,4 +175,6 @@ test('cambiar de Crear cuenta a Ingresar durante carga legal no bloquea el acces
   await expect(page.getByText('Cargando documentos vigentes…')).toBeVisible();
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Entrar a TEDVIO' })).toBeEnabled();
+});
+
 });
