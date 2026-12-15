@@ -13,15 +13,13 @@ const attempt = () => ({
 });
 async function setup(page) {
   let current = attempt(), failSave = true, loseSubmitAck = false, saves = 0;
-  await page.addInitScript(({ code, token }) => {
-    localStorage.setItem(`tedvio:crossword:${code}:session:v1`, JSON.stringify({ token, name: 'Alumno de prueba', group: '5A' }));
-  }, { code, token });
   await page.route('**/rest/v1/rpc/v2_crossword_*', async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1);
     const body = JSON.parse(route.request().postData() || '{}');
     const good = (data) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
     const rejected = () => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST000', message: 'Fallo simulado de red' }) });
     if (name === 'v2_crossword_public_activity') return good(activity);
+    if (name === 'v2_crossword_start') return good({ activity, attempt: { ...current } });
     if (name === 'v2_crossword_state') return good({ activity, attempt: { ...current } });
     if (name === 'v2_crossword_save') {
       saves += 1;
@@ -42,6 +40,10 @@ async function setup(page) {
 test('Crucigrama: preserva letras sin confirmar tras caída de red y recarga', async ({ page }) => {
   const stub = await setup(page);
   await page.goto('/teacher#/crossword/RECV01', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Crucigrama de recuperación' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('Alumno de prueba');
+  await page.getByLabel('Grupo').selectOption('5A');
+  await page.getByRole('button', { name: 'Comenzar actividad' }).click();
   const firstCell = page.getByRole('textbox', { name: 'Fila 1, columna 1' });
   await expect(firstCell).toBeVisible();
   await firstCell.fill('U');
@@ -59,6 +61,10 @@ test('Crucigrama: verifica una entrega cuyo acuse se perdió', async ({ page }) 
   stub.setFailSave(false);
   stub.setLoseSubmitAck(true);
   await page.goto('/teacher#/crossword/RECV01', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Crucigrama de recuperación' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('Alumno de prueba');
+  await page.getByLabel('Grupo').selectOption('5A');
+  await page.getByRole('button', { name: 'Comenzar actividad' }).click();
   const firstCell = page.getByRole('textbox', { name: 'Fila 1, columna 1' });
   await expect(firstCell).toBeVisible();
   await firstCell.fill('U');
