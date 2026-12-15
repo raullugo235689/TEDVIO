@@ -81,11 +81,17 @@ export function SupportPage() {
 
       <section className="metric-grid four support-metrics">
         <MetricCard
-          label="Conexión"
-          value={reliability.online ? 'En línea' : 'Sin conexión'}
-          detail={reliability.online ? 'Supabase disponible' : 'TEDVIO conservará los reportes localmente'}
-          icon={reliability.online ? 'check' : 'alert'}
-          tone={reliability.online ? 'green' : 'amber'}
+          label="Conexión y servicio"
+          value={!reliability.online ? 'Sin conexión' : reports.isError ? 'Error de consulta' : reports.isSuccess ? 'Consulta confirmada' : 'Conexión detectada'}
+          detail={!reliability.online
+            ? 'El dispositivo no tiene conexión. Los reportes se conservan localmente.'
+            : reports.isError
+              ? 'No se pudo confirmar la consulta de reportes con el servidor.'
+              : reports.isSuccess
+                ? 'El servidor respondió a la consulta de reportes. Otros servicios pueden tener un estado diferente.'
+                : 'El navegador tiene conexión; aún no se confirma el servicio.'}
+          icon={!reliability.online || reports.isError ? 'alert' : reports.isSuccess ? 'check' : 'clock'}
+          tone={!reliability.online || reports.isError ? 'amber' : reports.isSuccess ? 'green' : 'blue'}
         />
         <MetricCard
           label="Pendientes"
