@@ -115,3 +115,34 @@ test('Projection 2.x carga su cliente local sin dejar una pantalla vacía', asyn
   expect(failedRequests).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
+
+
+test('el registro carga consentimientos y ofrece reintento tras un error (sin datos reales)', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/rest/v1/rpc/tedvio_required_legal_documents_v21', async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Servicio no disponible' }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { document_key: 'privacy', version: '2026', title: 'Aviso de privacidad', summary: 'Prueba', content_html: '<p>Aviso ficticio</p>', required: true },
+        { document_key: 'terms', version: '2026', title: 'Términos de uso', summary: 'Prueba', content_html: '<p>Condiciones ficticias</p>', required: true },
+      ]) });
+    }
+  });
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Reintentar carga de documentos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reintentar carga de documentos' }).click();
+  await expect(page.getByText('Acepto Aviso de privacidad · v2026')).toBeVisible();
+  await expect(page.getByText('Acepto Términos de uso · v2026')).toBeVisible();
+  expect(requests).toBe(2);
+});
+
+test('el contador de recuperación termina sin cambiar de pantalla', async ({ page }) => {
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.evaluate(() => localStorage.setItem('tedvio.auth.cooldown.v2.recover', String(Date.now() + 1800)));
+  await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click();
+  await expect(page.getByRole('button', { name: /Reintentar en \d+s/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Enviar enlace de recuperación' })).toBeEnabled({ timeout: 6500 });
+});
