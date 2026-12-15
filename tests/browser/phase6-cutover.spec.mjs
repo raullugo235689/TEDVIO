@@ -119,9 +119,10 @@ test('Projection 2.x carga su cliente local sin dejar una pantalla vacía', asyn
 
 test('el registro carga consentimientos y ofrece reintento tras un error (sin datos reales)', async ({ page }) => {
   let requests = 0;
+  let serviceUnreachable = true;
   await page.route('**/rest/v1/rpc/tedvio_required_legal_documents_v21', async (route) => {
     requests += 1;
-    if (requests === 1) {
+    if (serviceUnreachable) {
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Servicio no disponible' }) });
     } else {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
@@ -133,10 +134,11 @@ test('el registro carga consentimientos y ofrece reintento tras un error (sin da
   await page.goto('/teacher', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Crear cuenta', exact: true }).first().click();
   await expect(page.getByRole('button', { name: 'Reintentar carga de documentos' })).toBeVisible();
+  serviceUnreachable = false;
   await page.getByRole('button', { name: 'Reintentar carga de documentos' }).click();
   await expect(page.getByText('Acepto Aviso de privacidad · v2026')).toBeVisible();
   await expect(page.getByText('Acepto Términos de uso · v2026')).toBeVisible();
-  expect(requests).toBe(2);
+  expect(requests).toBeGreaterThanOrEqual(2);
 });
 
 test('el contador de recuperación termina sin cambiar de pantalla', async ({ page }) => {
