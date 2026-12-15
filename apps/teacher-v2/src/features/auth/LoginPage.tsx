@@ -48,6 +48,7 @@ export function LoginPage() {
   const [accepted, setAccepted] = useState<Record<string, boolean>>({});
   const [openDocument, setOpenDocument] = useState<RequiredLegalDocument | null>(null);
   const [legalLoading, setLegalLoading] = useState(false);
+  const [legalRetry, setLegalRetry] = useState(0);
   const [cooldown, setCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -64,9 +65,12 @@ export function LoginPage() {
   }, [location.search]);
 
   useEffect(() => {
-    if (mode !== 'signup' || documents.length || legalLoading) return;
+    if (mode !== 'signup') return undefined;
+    // Do not depend on legalLoading: setting it true used to cancel the in-flight
+    // request before its response arrived, permanently blocking registration.
     let active = true;
     setLegalLoading(true);
+    setError('');
     fetchRequiredLegalDocuments()
       .then((nextDocuments) => {
         if (!active) return;
@@ -75,34 +79,22 @@ export function LoginPage() {
       })
       .catch((caught) => {
         if (!active) return;
+        setDocuments([]);
         setError(caught instanceof Error ? caught.message : 'No se pudieron cargar los documentos legales.');
       })
       .finally(() => {
         if (active) setLegalLoading(false);
       });
     return () => { active = false; };
-  }, [documents.length, legalLoading, mode]);
+  }, [mode, legalRetry]);
 
   useEffect(() => {
-    if (mode !== 'recover' && mode !== 'resend') {
-      setCooldown(0);
-      return undefined;
-    }
-    const action = mode as AuthCooldownAction;
-    let timer: number | undefined;
-    let active = true;
-    const update = () => {
-      if (!active) return;
-      const remaining = remainingAuthCooldown(action);
-      setCooldown(remaining);
-      if (remaining > 0) timer = window.setTimeout(update, 1000);
-    };
-    update();
-    return () => {
-      active = false;
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [mode]);
+    if ((mode !== 'recover' && mode !== 'resend') || cooldown <= 0) return undefined;
+    // React to a newly started cooldown as well as a change of access mode.
+    // The previous mode-only timer stopped at 60 seconds after an RPC.
+    const timer = window.setTimeout(() => setCooldown(remainingAuthCooldown(mode)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [mode, cooldown]);
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -304,7 +296,9 @@ export function LoginPage() {
             {mode === 'signup' ? <PasswordChecklist policy={policy} /> : null}
 
             {mode === 'signup' ? (
-              legalLoading ? <div className="auth-inline-loading">Cargando documentos vigentes…</div> : (
+              legalLoading ? <div className="auth-inline-loading" role="status">Cargando documentos vigentes…</div> : documents.length === 0 ? (
+                <button type="button" className="button secondary wide" onClick={() => setLegalRetry(current => current + 1)}>Reintentar carga de documentos</button>
+              ) : (
                 <div className="legal-consent-list">
                   <div className="legal-consent-heading"><b>Condiciones de uso</b><span>Debes revisar y aceptar cada versión para continuar.</span></div>
                   {documents.map((document) => {

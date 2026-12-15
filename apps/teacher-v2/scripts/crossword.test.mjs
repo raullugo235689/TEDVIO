@@ -161,3 +161,14 @@ test('teachers can correct and delete their own crossword attempts', async t => 
     assert.deepEqual(replacement.answers, {});
   });
 });
+
+test('crossword preserves local pending letters, avoids stale auto-save on loading, and verifies uncertain submissions', () => {
+  assert.match(page, /draftKey = /);
+  assert.match(page, /saveLocalDraft\(code, token, next\)/);
+  assert.match(page, /restoreLocalDraft\(code, currentToken\)/);
+  assert.match(page, /clearLocalDraftIfSaved/);
+  assert.match(page, /if \(!dirty \|\| !token/);
+  assert.match(page, /v2_crossword_state.*p_token: token/);
+  assert.match(page, /Entrega confirmada por el servidor/);
+  assert.match(page, /Reintentar guardado/);
+});

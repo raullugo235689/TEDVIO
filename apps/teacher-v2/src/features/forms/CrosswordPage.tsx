@@ -37,6 +37,29 @@ type AttemptAction = {
 };
 
 const storageKey = (code: string) => `tedvio:crossword:${code}:session:v1`;
+const draftKey = (code: string, token: string) => `${storageKey(code)}:${token}:pending:v1`;
+function saveLocalDraft(code: string, token: string, grid: Record<string, string>) {
+  try { localStorage.setItem(draftKey(code, token), JSON.stringify({ version: 1, grid })); }
+  catch { /* El alumno mantiene las letras en esta pestaña si Storage no está disponible. */ }
+}
+function restoreLocalDraft(code: string, token: string): Record<string, string> | null {
+  try {
+    const raw = localStorage.getItem(draftKey(code, token));
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (value?.version !== 1 || !value.grid || typeof value.grid !== 'object' || Array.isArray(value.grid)) return null;
+    return Object.fromEntries(Object.entries(value.grid).filter(([key, letter]) =>
+      /^\d+-\d+$/.test(key) && typeof letter === 'string' && /^[A-Z0-9]?$/.test(letter),
+    )) as Record<string, string>;
+  } catch { return null; }
+}
+function clearLocalDraftIfSaved(code: string, token: string, savedGrid: Record<string, string>) {
+  const existing = restoreLocalDraft(code, token);
+  if (existing && JSON.stringify(existing) === JSON.stringify(savedGrid)) {
+    try { localStorage.removeItem(draftKey(code, token)); } catch { /* No afecta el guardado confirmado. */ }
+  }
+}
+
 const coord = (row: number, col: number) => `${row}-${col}`;
 
 function errorMessage(error: unknown): string {
@@ -301,6 +324,8 @@ function StudentCrossword({ code }: { code: string }) {
   const [token, setToken] = useState('');
   const currentTokenRef = useRef('');
   const [grid, setGrid] = useState<Record<string, string>>({});
+  const latestGrid = useRef<Record<string, string>>({});
+  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -344,7 +369,9 @@ function StudentCrossword({ code }: { code: string }) {
     } catch { /* The in-memory token is also cleared. */ }
     setToken('');
     setAttempt(null);
+    latestGrid.current = {};
     setGrid({});
+    setDirty(false);
     setActiveClue(null);
     setNotice('');
     setError('El intento anterior ya no está disponible. Verifica tu nombre y grupo para comenzar uno nuevo.');
@@ -358,8 +385,17 @@ function StudentCrossword({ code }: { code: string }) {
     setAttempt(state.attempt);
     setName(state.attempt.display_name || '');
     setGroup(state.attempt.declared_group || '');
-    setGrid(restoreGrid(state.activity.entries, state.attempt.answers || {}));
-  }, []);
+    const confirmed = restoreGrid(state.activity.entries, state.attempt.answers || {});
+    const pending = state.attempt.status === 'in_progress' ? restoreLocalDraft(code, currentToken) : null;
+    const recovered = pending || confirmed;
+    latestGrid.current = recovered;
+    setGrid(recovered);
+    setDirty(Boolean(pending));
+    if (pending) setNotice('Recuperamos letras pendientes de confirmar. El guardado se reintentará.');
+    else if (state.attempt.status === 'submitted') {
+      try { localStorage.removeItem(draftKey(code, currentToken)); } catch { /* No afecta el estado enviado. */ }
+    }
+  }, [code]);
 
   useEffect(() => {
     let alive = true;
@@ -407,21 +443,26 @@ function StudentCrossword({ code }: { code: string }) {
     saveQueue.current = operation;
     try {
       await operation;
-      setNotice('Avance guardado.');
+      if (currentTokenRef.current !== currentToken) return;
+      clearLocalDraftIfSaved(code, currentToken, currentGrid);
+      if (JSON.stringify(latestGrid.current) === JSON.stringify(currentGrid)) {
+        setDirty(false);
+        setNotice('Avance guardado y confirmado.');
+      }
       setError('');
     } catch (caught) {
       if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(currentToken);
-      else setError(cleanError(caught));
+      else setError('No se pudo confirmar el guardado. Tus letras siguen en este dispositivo. Reintenta cuando tengas conexión.');
       throw caught;
     }
     finally { setSaving(false); }
-  }, [activity, returnToRegistration]);
+  }, [activity, code, returnToRegistration]);
 
   useEffect(() => {
-    if (!token || !attempt || attempt.status !== 'in_progress' || !activity || submitting) return undefined;
+    if (!dirty || !token || !attempt || attempt.status !== 'in_progress' || !activity || submitting) return undefined;
     const timer = window.setTimeout(() => { void saveCurrent(token, grid).catch(() => undefined); }, 700);
     return () => window.clearTimeout(timer);
-  }, [token, attempt, activity, grid, saveCurrent, submitting]);
+  }, [dirty, token, attempt, activity, grid, saveCurrent, submitting]);
 
   async function startAttempt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -444,7 +485,10 @@ function StudentCrossword({ code }: { code: string }) {
       const state = data as { attempt: CrosswordAttempt; activity: CrosswordActivity };
       setActivity(state.activity); setAttempt(state.attempt);
       setName(state.attempt.display_name || normalizedName); setGroup(state.attempt.declared_group || currentGroup);
-      setGrid(restoreGrid(state.activity.entries, state.attempt.answers || {}));
+      const confirmed = restoreGrid(state.activity.entries, state.attempt.answers || {});
+      latestGrid.current = confirmed;
+      setGrid(confirmed);
+      setDirty(false);
       setNotice('Tu intento quedó registrado. Puedes continuar cuando quieras desde este dispositivo.');
     } catch (caught) { setError(cleanError(caught)); }
     finally { setStarting(false); }
@@ -452,7 +496,11 @@ function StudentCrossword({ code }: { code: string }) {
 
   function changeCell(key: string, value: string) {
     const letter = value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').slice(-1);
-    setGrid(current => ({ ...current, [key]: letter }));
+    const next = { ...latestGrid.current, [key]: letter };
+    latestGrid.current = next;
+    setGrid(next);
+    if (token) saveLocalDraft(code, token, next);
+    setDirty(true);
     setNotice('');
   }
 
@@ -470,10 +518,28 @@ function StudentCrossword({ code }: { code: string }) {
       if (rpcError) throw rpcError;
       const result = data as CrosswordAttempt;
       setAttempt(current => ({ ...(current || attempt), ...result, status: 'submitted' }));
+      setDirty(false);
+      try { localStorage.removeItem(draftKey(code, token)); } catch { /* Cleanup is optional. */ }
       setNotice('Entrega registrada. La clave de respuestas no se muestra en la actividad del alumno.');
     } catch (caught) {
       if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(token);
-      else setError(cleanError(caught));
+      else {
+        // A lost submit acknowledgement is not proof that the server failed.
+        // Re-read the state before inviting a second submission.
+        try {
+          const { data, error: stateError } = await supabase.rpc('v2_crossword_state', { p_token: token });
+          if (stateError) throw stateError;
+          const latest = data as { attempt: CrosswordAttempt; activity: CrosswordActivity };
+          if (latest.attempt.status === 'submitted') {
+            setAttempt(latest.attempt);
+            setDirty(false);
+            try { localStorage.removeItem(draftKey(code, token)); } catch { /* Optional local cleanup. */ }
+            setNotice('Entrega confirmada por el servidor. Tu resultado está registrado.');
+            return;
+          }
+        } catch { /* Estado incierto: el alumno puede reintentar tras consultar. */ }
+        setError('No se pudo verificar la entrega. Tus respuestas siguen en este dispositivo. Comprueba la conexión y consulta el estado antes de volver a entregar.');
+      }
     } finally { setSubmitting(false); }
   }
 
@@ -502,7 +568,7 @@ function StudentCrossword({ code }: { code: string }) {
   return <main className="cw-student-shell">
     <header className="cw-student-header">
       <div><span className="cw-kicker">TEDVIO · FARMACOCINÉTICA</span><h1>{activity.title}</h1><p>{name} · Grupo {group}</p></div>
-      <div className="cw-student-status">{completed ? 'Entregado' : saving ? 'Guardando…' : 'En progreso'}</div>
+      <div className="cw-student-status">{completed ? 'Entregado' : saving ? 'Guardando…' : dirty ? 'Guardado pendiente' : 'Avance confirmado'}</div>
     </header>
     {error ? <div className="cw-error" role="alert">{error}</div> : null}
     {notice ? <div className="cw-notice" role="status">{notice}</div> : null}
@@ -529,7 +595,7 @@ function StudentCrossword({ code }: { code: string }) {
         <section className="cw-student-card"><h2>Horizontales</h2>{across.map(entry=><button type="button" key={entry.id} className={activeClue===entry.id?'cw-clue active':'cw-clue'} onClick={()=>focusClue(entry)}><b>{entry.number}.</b><span>{entry.clue}</span><small>{entry.length} letras</small></button>)}</section>
         <section className="cw-student-card"><h2>Verticales</h2>{down.map(entry=><button type="button" key={entry.id} className={activeClue===entry.id?'cw-clue active':'cw-clue'} onClick={()=>focusClue(entry)}><b>{entry.number}.</b><span>{entry.clue}</span><small>{entry.length} letras</small></button>)}</section>
       </div>
-      <div className="cw-submit-bar"><span>{saving ? 'Sincronizando avance…' : 'El avance se guarda automáticamente.'}</span><button type="button" className="button primary" disabled={submitting || saving} onClick={()=>{if(window.confirm('¿Entregar el crucigrama? Después de entregar ya no podrás modificar tus respuestas.')) void submitAttempt();}}>{submitting ? 'Entregando…' : 'Entregar actividad'}</button></div>
+      <div className="cw-submit-bar"><span>{saving ? 'Sincronizando avance…' : dirty ? 'Tus letras están guardadas en este dispositivo, pendientes de confirmar en TEDVIO.' : 'Avance confirmado por TEDVIO.'}</span>{dirty && !saving ? <button type="button" className="button secondary" onClick={() => void saveCurrent(token, grid).catch(() => undefined)}>Reintentar guardado</button> : null}<button type="button" className="button primary" disabled={submitting || saving} onClick={()=>{if(window.confirm('¿Entregar el crucigrama? Después de entregar ya no podrás modificar tus respuestas.')) void submitAttempt();}}>{submitting ? 'Entregando…' : 'Entregar actividad'}</button></div>
     </>}
     <footer className="cw-student-footer">TEDVIO · Actividad individual · No cierres el navegador hasta confirmar tu entrega.</footer>
   </main>;
