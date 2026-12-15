@@ -141,8 +141,8 @@ test('el registro carga consentimientos y ofrece reintento tras un error (sin da
 
 test('el contador de recuperación termina sin cambiar de pantalla', async ({ page }) => {
   await page.goto('/teacher', { waitUntil: 'networkidle' });
-  await page.evaluate(() => localStorage.setItem('tedvio.auth.cooldown.v2.recover', String(Date.now() + 1800)));
+  await page.evaluate(() => localStorage.setItem('tedvio.auth.cooldown.v21.recover', String(Date.now() + 6000)));
   await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click();
   await expect(page.getByRole('button', { name: /Reintentar en \d+s/ })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Enviar enlace de recuperación' })).toBeEnabled({ timeout: 6500 });
+  await expect(page.getByRole('button', { name: 'Enviar enlace de recuperación' })).toBeEnabled({ timeout: 11000 });
 });
