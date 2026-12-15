@@ -49,7 +49,7 @@ function restoreLocalDraft(code: string, token: string): Record<string, string> 
     const value = JSON.parse(raw);
     if (value?.version !== 1 || !value.grid || typeof value.grid !== 'object' || Array.isArray(value.grid)) return null;
     return Object.fromEntries(Object.entries(value.grid).filter(([key, letter]) =>
-      /^\\d+-\\d+$/.test(key) && typeof letter === 'string' && /^[A-Z0-9]?$/.test(letter),
+      /^\d+-\d+$/.test(key) && typeof letter === 'string' && /^[A-Z0-9]?$/.test(letter),
     )) as Record<string, string>;
   } catch { return null; }
 }
@@ -518,6 +518,8 @@ function StudentCrossword({ code }: { code: string }) {
       if (rpcError) throw rpcError;
       const result = data as CrosswordAttempt;
       setAttempt(current => ({ ...(current || attempt), ...result, status: 'submitted' }));
+      setDirty(false);
+      try { localStorage.removeItem(draftKey(code, token)); } catch { /* Cleanup is optional. */ }
       setNotice('Entrega registrada. La clave de respuestas no se muestra en la actividad del alumno.');
     } catch (caught) {
       if (errorMessage(caught).includes('CROSSWORD_ATTEMPT_NOT_FOUND')) returnToRegistration(token);
