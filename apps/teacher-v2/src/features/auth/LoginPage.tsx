@@ -113,6 +113,9 @@ export function LoginPage() {
   if (auth.status === 'authenticated') return <Navigate to={signedInDestination} replace />;
 
   function changeMode(nextMode: AccessMode) {
+    // Leaving signup cancels its document fetch. Do not keep the sign-in
+    // submit button disabled when that aborted promise settles later.
+    if (nextMode !== 'signup') setLegalLoading(false);
     setMode(nextMode);
     setPassword('');
     setError('');

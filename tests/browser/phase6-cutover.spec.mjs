@@ -154,3 +154,22 @@ test('el contador de recuperación termina sin cambiar de pantalla', async ({ pa
   await expect(page.getByRole('button', { name: /Reintentar en \d+s/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Enviar enlace de recuperación' })).toBeEnabled({ timeout: 11000 });
 });
+
+
+test('cambiar de Crear cuenta a Ingresar durante carga legal no bloquea el acceso', async ({ page }) => {
+  await page.route('**/config.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.TEDVIO_CONFIG={SUPABASE_URL:"https://auth-switch-fixture.supabase.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-publishable-key"};',
+  }));
+  await page.route('https://auth-switch-fixture.supabase.test/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
+    // A request in progress when the user changes mode should not block login.
+    await new Promise(resolve => setTimeout(resolve, 1800));
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/teacher', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).first().click();
+  await expect(page.getByText('Cargando documentos vigentes…')).toBeVisible();
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Entrar a TEDVIO' })).toBeEnabled();
+});
