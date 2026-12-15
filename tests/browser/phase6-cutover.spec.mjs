@@ -118,9 +118,14 @@ test('Projection 2.x carga su cliente local sin dejar una pantalla vacía', asyn
 
 
 test('el registro carga consentimientos y ofrece reintento tras un error (sin datos reales)', async ({ page }) => {
+  await page.route('**/config.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.TEDVIO_CONFIG={SUPABASE_URL:"https://legal-fixture.supabase.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-publishable-key"};',
+  }));
   let requests = 0;
   let serviceUnreachable = true;
-  await page.route('**/rest/v1/rpc/tedvio_required_legal_documents_v21', async (route) => {
+  await page.route('https://legal-fixture.supabase.test/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,GET,OPTIONS' }, body: '' });
     requests += 1;
     if (serviceUnreachable) {
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Servicio no disponible' }) });

@@ -13,11 +13,19 @@ const attempt = () => ({
 });
 async function setup(page) {
   let current = attempt(), failSave = true, loseSubmitAck = false, saves = 0;
-  await page.route('**/rest/v1/rpc/v2_crossword_*', async (route) => {
+  // Isolate the complete Supabase origin. Matching only RPC paths can let
+  // WebKit use the real configured origin and reject the synthetic response.
+  await page.route('**/config.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.TEDVIO_CONFIG={SUPABASE_URL:"https://crossword-fixture.supabase.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-publishable-key"};',
+  }));
+  await page.route('https://crossword-fixture.supabase.test/**', async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1);
     const body = JSON.parse(route.request().postData() || '{}');
-    const good = (data) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
-    const rejected = () => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST000', message: 'Fallo simulado de red' }) });
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,GET,OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    const good = (data) => route.fulfill({ status: 200, headers: cors, json: data });
+    const rejected = () => route.fulfill({ status: 503, headers: cors, json: { code: 'PGRST000', message: 'Fallo simulado de red' } });
     if (name === 'v2_crossword_public_activity') return good(activity);
     if (name === 'v2_crossword_start') return good({ activity, attempt: { ...current } });
     if (name === 'v2_crossword_state') return good({ activity, attempt: { ...current } });
