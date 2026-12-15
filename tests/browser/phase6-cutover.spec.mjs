@@ -125,15 +125,16 @@ test('el registro carga consentimientos y ofrece reintento tras un error (sin da
   let requests = 0;
   let serviceUnreachable = true;
   await page.route('https://legal-fixture.supabase.test/**', async (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,GET,OPTIONS' }, body: '' });
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,GET,OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
     requests += 1;
     if (serviceUnreachable) {
-      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Servicio no disponible' }) });
+      await route.fulfill({ status: 503, headers: cors, json: { message: 'Servicio no disponible' } });
     } else {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+      await route.fulfill({ status: 200, headers: cors, json: [
         { document_key: 'privacy', version: '2026', title: 'Aviso de privacidad', summary: 'Prueba', content_html: '<p>Aviso ficticio</p>', required: true },
         { document_key: 'terms', version: '2026', title: 'Términos de uso', summary: 'Prueba', content_html: '<p>Condiciones ficticias</p>', required: true },
-      ]) });
+      ] });
     }
   });
   await page.goto('/teacher', { waitUntil: 'networkidle' });
